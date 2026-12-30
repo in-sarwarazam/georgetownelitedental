@@ -1,0 +1,2970 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+  GEORGETOWN ELITE DENTAL & IMPLANT CENTER — DEPLOYMENT CHECKLIST
+================================================================================
+  Pre-filled from official website (https://georgetownelitedental.com/),
+  implant ad LP (https://georgetownelitedental.com/lp/dental-implants/),
+  and pricing page (/all-on-x-dental-implants-pricing/):
+
+  - Clinic Name:          Georgetown Elite Dental & Implant Center
+  - Main Doctor:          Dr. Saeid Abbasiyan, DDS (former radar engineer)
+  - Georgetown Office:    1512 Leander Rd, Georgetown, TX 78628
+  - Austin Office:        11672 Jollyville Rd, Austin, TX 78759
+  - Phone:                (737) 444-2626
+  - Online Booking:       https://www.flexbook.me/georgelite/
+  - Website:              https://georgetownelitedental.com/
+  - Privacy Policy:       https://georgetownelitedental.com/privacy-policy/
+  - Accessibility:        https://georgetownelitedental.com/accessibility-statement/
+  - Google Maps (GT):     https://maps.app.goo.gl/kDFEuZ8qzhWfxNuRA
+  - Google Maps (ATX):    https://maps.app.goo.gl/t4vth66W4jqXWyfB8
+  - Pricing Display Rule: NO dollar prices are shown on the landing page itself.
+                          All pricing & itemized breakdowns appear ONLY on the
+                          final calculator result screen after answering questions.
+  - Special Offer Rule:   Uses "50% Off Implant Parts & Components*" (single
+                          implants only, confirmed at consultation). Dual-mode
+                          single form: "Book Appointment" buttons check offer
+                          eligibility + optional 400-word note (NO pricing shown);
+                          "Check My Implant Cost" buttons reveal calculated
+                          totals & itemized breakdowns ONLY on the final screen.
+  - Brand Palette:        Champagne Gold (#BCAA73 / #C2AD70 / #84723F),
+                          Obsidian (#111111 / #0A0A0B), Warm Ivory (#F8F6F1)
+  - Video Testimonials:   17 live YouTube IDs from /video-testimonials/
+  - Before & After Cases: 4 real implant pairs from /lp/dental-implants/
+
+  STILL NEEDED BEFORE LIVE LAUNCH (Find & Replace each exact token below):
+
+  Placeholder                  | Purpose / Note
+  -----------------------------|------------------------------------------------
+  {{CLINIC_EMAIL}}             | Full notification email (Apps Script ONLY)
+  {{TERMS_URL}}                | Optional Terms & Conditions URL (if separate)
+  {{FORM_ACTION_URL}}          | Google Form POST endpoint ending in /formResponse
+  {{ENTRY_ID_PATIENT_TYPE}}    | entry.XXXXXX — Q1: Patient Type (New / Returning)
+  {{ENTRY_ID_Q2_ANSWER}}       | entry.XXXXXX — Q2: Visit Reason (Path A or Path B)
+  {{ENTRY_ID_OTHER_SPECIFY}}   | entry.XXXXXX — Optional "Please specify" text
+  {{ENTRY_ID_Q3_ANSWER}}       | entry.XXXXXX — Q3: Implant Type / Stage
+  {{ENTRY_ID_CONCERN_TEXT}}    | entry.XXXXXX — Optional text for Returning Concern
+  {{ENTRY_ID_APPT_DETAILS}}    | entry.XXXXXX — Optional 400-word prep note (Book Appt)
+  {{ENTRY_ID_CALLBACK_TIME}}   | entry.XXXXXX — Optional callback time (Returning)
+  {{ENTRY_ID_Q4_ANSWER}}       | entry.XXXXXX — Q4: Arch Location (Path A)
+  {{ENTRY_ID_Q5_ANSWER}}       | entry.XXXXXX — Q5: Bone Loss / Specialty (Path A)
+  {{ENTRY_ID_Q6_ANSWER}}       | entry.XXXXXX — Q6: Treatment Timeline (Path A)
+  {{ENTRY_ID_Q7_ANSWER}}       | entry.XXXXXX — Q7: 50% Off Offer / Consult Choice
+  {{ENTRY_ID_OFFER_PATH}}      | entry.XXXXXX — Submitted form path label
+  {{ENTRY_ID_FNAME}}           | entry.XXXXXX — Contact Form: Full Name
+  {{ENTRY_ID_PHONE}}           | entry.XXXXXX — Contact Form: Phone ("+1 (XXX) XXX-XXXX")
+  {{ENTRY_ID_EMAIL}}           | entry.XXXXXX — Contact Form: Email Address
+  {{ENTRY_ID_CONTACT_PREF}}    | entry.XXXXXX — Contact Form: Preferred Contact Method
+  {{ENTRY_ID_INSURANCE}}       | entry.XXXXXX — Optional dental insurance carrier name
+  {{ENTRY_ID_LOCATION_PREF}}   | entry.XXXXXX — Preferred office (Georgetown / Austin)
+  {{PIXEL_ID}}                 | Meta (Facebook) Pixel ID (numeric)
+  {{GA4_ID}}                   | Google Analytics 4 Measurement ID (G-XXXXXXXXXX)
+  {{DOCTOR_PHONE}}             | 10-digit mobile for SMS alerts (Apps Script ONLY)
+  {{SMS_GATEWAY}}              | Carrier gateway domain (Apps Script ONLY)
+
+  CONTENT NOTES TO VERIFY WITH CLIENT:
+  - Google Review Count: Birdeye/Google index shows 4.9 stars (1,600+ reviews);
+    main website JSON-LD schema lists 4.9 stars (1,128 reviews). Verify live
+    Google Business Profile count & optionally swap the 10 verbatim website
+    testimonials in GOOGLE_REVIEWS with 10 named Google Maps reviews.
+  - Single-tooth & multiple-tooth base dollar amounts: Official site advertises
+    "50% Off All Implant Parts & Components (for single implants only)" without
+    publishing a base dollar fee. Confirm if client wants a dollar base added
+    to the calculator result JSON inside <script>.
+  - Financing partners: CareCredit is verified; confirm if other partners apply.
+  - Warranty terms: Written 5-year warranty on All-on-X packages.
+================================================================================
+-->
+<!--
+================================================================================
+  GOOGLE APPS SCRIPT REFERENCE (PASTE INTO LINKED GOOGLE SHEET)
+================================================================================
+  Setup:
+  1. Open the Google Sheet linked to your Google Form.
+  2. Go to Extensions -> Apps Script, paste the snippet below, and update CONFIG.
+  3. Triggers -> Add Trigger -> onFormSubmit (From spreadsheet -> On form submit).
+  4. Keep SMS alerts strictly free of Protected Health Information (PHI).
+
+  -------- BEGIN APPS SCRIPT --------
+  const CONFIG = {
+    CLINIC_NAME: 'Georgetown Elite Dental & Implant Center',
+    CLINIC_EMAIL: '{{CLINIC_EMAIL}}',
+    DOCTOR_PHONE: '{{DOCTOR_PHONE}}',
+    SMS_GATEWAY: '{{SMS_GATEWAY}}',
+    SEND_SMS_ALERT: true
+  };
+
+  function onFormSubmit(e) {
+    try {
+      const namedValues = (e && e.namedValues) ? e.namedValues : {};
+      const leadName  = findValue_(namedValues, ['full name', 'name', 'fname']) || 'New Lead';
+      const leadPhone = findValue_(namedValues, ['phone', 'mobile', 'tel']) || 'Not provided';
+      const leadEmail = findValue_(namedValues, ['email', 'e-mail']) || '';
+      const offerPath = findValue_(namedValues, ['offer path', 'form path', 'path']) || 'Dental Implant Inquiry';
+      const timestamp = new Date().toLocaleString('en-US', { timeZone: Session.getScriptTimeZone() });
+
+      let rowsHtml = '';
+      Object.keys(namedValues).forEach(function (header) {
+        const rawVal = Array.isArray(namedValues[header]) ? namedValues[header].join(', ') : String(namedValues[header] || '');
+        if (!rawVal.trim() || header.toLowerCase() === 'timestamp') return;
+        rowsHtml +=
+          '<tr>' +
+            '<td style="padding:10px 12px;border-bottom:1px solid #e7e2d5;font-weight:600;color:#44403c;width:38%;vertical-align:top;">' +
+              escapeHtml_(header) +
+            '</td>' +
+            '<td style="padding:10px 12px;border-bottom:1px solid #e7e2d5;color:#111111;vertical-align:top;">' +
+              escapeHtml_(rawVal) +
+            '</td>' +
+          '</tr>';
+      });
+
+      const subject = '[' + CONFIG.CLINIC_NAME + '] New Implant Lead: ' + leadName + ' — ' + offerPath;
+      const htmlBody =
+        '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#111111;">' +
+          '<div style="background:#111111;color:#ffffff;padding:22px 24px;border-bottom:3px solid #BCAA73;border-radius:12px 12px 0 0;">' +
+            '<h2 style="margin:0;font-size:20px;color:#BCAA73;">New Dental Implant Inquiry</h2>' +
+            '<p style="margin:6px 0 0;font-size:13px;color:#e5e5e5;">' + escapeHtml_(offerPath) + ' &bull; ' + escapeHtml_(timestamp) + '</p>' +
+          '</div>' +
+          '<div style="border:1px solid #e7e2d5;border-top:none;border-radius:0 0 12px 12px;padding:20px 24px;background:#ffffff;">' +
+            '<p style="margin:0 0 14px;font-size:14px;color:#57534e;">Please follow up promptly using the patient&#39;s preferred contact method.</p>' +
+            '<table style="width:100%;border-collapse:collapse;font-size:14px;">' + rowsHtml + '</table>' +
+            '<p style="margin:20px 0 0;font-size:12px;color:#78716c;">' +
+              'Quick contact: <a style="color:#84723F;" href="tel:' + escapeHtml_(leadPhone.replace(/[^0-9+]/g, '')) + '">' + escapeHtml_(leadPhone) + '</a>' +
+              (leadEmail ? ' &bull; <a style="color:#84723F;" href="mailto:' + escapeHtml_(leadEmail) + '">' + escapeHtml_(leadEmail) + '</a>' : '') +
+            '</p>' +
+          '</div>' +
+        '</div>';
+
+      if (CONFIG.CLINIC_EMAIL && CONFIG.CLINIC_EMAIL.indexOf('{{') === -1) {
+        const mailOptions = { to: CONFIG.CLINIC_EMAIL, subject: subject, htmlBody: htmlBody, name: CONFIG.CLINIC_NAME + ' Lead Alerts' };
+        if (isValidEmail_(leadEmail)) mailOptions.replyTo = leadEmail;
+        MailApp.sendEmail(mailOptions);
+      }
+
+      if (CONFIG.SEND_SMS_ALERT && CONFIG.DOCTOR_PHONE && CONFIG.SMS_GATEWAY && CONFIG.SMS_GATEWAY.indexOf('{{') === -1) {
+        const cleanDigits = String(CONFIG.DOCTOR_PHONE).replace(/\D/g, '');
+        if (cleanDigits.length >= 10) {
+          MailApp.sendEmail({
+            to: cleanDigits.slice(-10) + '@' + CONFIG.SMS_GATEWAY.trim(),
+            subject: '',
+            body: CONFIG.CLINIC_NAME + ': New implant inquiry received (' + offerPath + '). Check clinic inbox or Sheet.'
+          });
+        }
+      }
+    } catch (err) {
+      console.error('onFormSubmit error:', err);
+    }
+  }
+
+  function findValue_(namedValues, keywords) {
+    const keys = Object.keys(namedValues);
+    for (let i = 0; i < keywords.length; i++) {
+      for (let j = 0; j < keys.length; j++) {
+        if (keys[j].toLowerCase().indexOf(keywords[i]) !== -1) {
+          const val = namedValues[keys[j]];
+          return Array.isArray(val) ? val.join(', ').trim() : String(val || '').trim();
+        }
+      }
+    }
+    return '';
+  }
+  function isValidEmail_(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim()); }
+  function escapeHtml_(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  -------- END APPS SCRIPT --------
+================================================================================
+-->
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="description"
+    content="Dental Implants — Permanent, Natural-Looking Tooth Replacement by Dr. Saeid Abbasiyan, DDS at Georgetown Elite Dental &amp; Implant Center. Calculate your personalized estimate and check eligibility for 50% off single implant parts &amp; components." />
+  <title>Dental Implants &amp; Cost Calculator | Georgetown Elite Dental &amp; Implant Center</title>
+
+  <!-- Official Favicon -->
+  <link rel="icon" type="image/png"
+    href="https://georgetownelitedental.com/wp-content/uploads/2025/01/georgetown-dentist-300x300.png" />
+
+  <!-- Fonts: Jost (Century Gothic geometric luxury match) + Material Symbols Outlined -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Jost', '"Century Gothic"', 'CenturyGothic', 'AppleGothic', 'ui-sans-serif', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            /* Kept Georgetown Elite Dental luxury gold / obsidian / ivory color theme */
+            gold: {
+              50: '#FAF7F0',
+              100: '#F2EBD9',
+              200: '#E5D7B1',
+              300: '#D4BE85',
+              400: '#C2AD70',
+              500: '#BCAA73',
+              600: '#A8914E',
+              700: '#84723F',
+              800: '#69592F',
+              900: '#4F4222'
+            },
+            obsidian: {
+              700: '#2E2E32',
+              800: '#1D1D1F',
+              900: '#111111',
+              950: '#0A0A0B'
+            },
+            ivory: '#F8F6F1',
+            linen: '#F1EDE3',
+            slatebrand: '#1A3C50',
+            'star-gold': '#F5B82E',
+            success: '#15803D'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Jost', 'Century Gothic', CenturyGothic, AppleGothic, ui-sans-serif, system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    }
+
+    .material-symbols-filled {
+      font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @keyframes stepFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .step-enter {
+      animation: stepFadeIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .gold-rule {
+      height: 3px;
+      background: linear-gradient(90deg, #84723F, #BCAA73, #E5D7B1, #BCAA73, #84723F);
+    }
+
+    .shadow-gold-card {
+      box-shadow: 0 22px 50px -22px rgba(17, 17, 17, 0.22), 0 8px 20px -12px rgba(132, 114, 63, 0.16);
+    }
+
+    .shadow-ivory-card {
+      box-shadow: 0 20px 45px -20px rgba(132, 114, 63, 0.22), 0 6px 16px -10px rgba(17, 17, 17, 0.08);
+    }
+
+    details > summary::-webkit-details-marker { display: none; }
+    input:focus, textarea:focus, select:focus { outline: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .step-enter { animation: none; }
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+
+  <!--
+    ANALYTICS PLACEHOLDERS: Meta Pixel + Google Analytics 4
+    Guarded so unreplaced {{PIXEL_ID}} / {{GA4_ID}} placeholders do not fire errors.
+  -->
+  <script>
+    (function () {
+      var PIXEL_ID = "{{PIXEL_ID}}";
+      var GA4_ID = "{{GA4_ID}}";
+      var isConfigured = function (val) {
+        return Boolean(val && val.indexOf("{{") === -1 && val.trim() !== "");
+      };
+
+      if (isConfigured(PIXEL_ID)) {
+        !function (f, b, e, v, n, t, s) {
+          if (f.fbq) return; n = f.fbq = function () {
+            n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+          };
+          if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0';
+          n.queue = []; t = b.createElement(e); t.async = !0;
+          t.src = v; s = b.getElementsByTagName(e)[0];
+          s.parentNode.insertBefore(t, s);
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        window.fbq('init', PIXEL_ID);
+        window.fbq('track', 'PageView');
+      }
+
+      if (isConfigured(GA4_ID)) {
+        var gaScript = document.createElement('script');
+        gaScript.async = true;
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA4_ID);
+        document.head.appendChild(gaScript);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', GA4_ID);
+      }
+    })();
+  </script>
+</head>
+
+<body class="bg-ivory text-obsidian-900 font-sans antialiased selection:bg-gold-200 selection:text-obsidian-950 pb-20 sm:pb-0">
+
+  <!-- Safe DOM config store -->
+  <div hidden aria-hidden="true">
+    <span id="cfg-clinic-name">Georgetown Elite Dental &amp; Implant Center</span>
+    <span id="cfg-clinic-city">Georgetown, Texas</span>
+    <span id="cfg-clinic-address">1512 Leander Rd, Georgetown, TX 78628</span>
+    <span id="cfg-clinic-address-atx">11672 Jollyville Rd, Austin, TX 78759</span>
+    <span id="cfg-clinic-maps-url">https://maps.app.goo.gl/kDFEuZ8qzhWfxNuRA</span>
+    <span id="cfg-clinic-maps-atx">https://maps.app.goo.gl/t4vth66W4jqXWyfB8</span>
+    <span id="cfg-clinic-phone">(737) 444-2626</span>
+    <span id="cfg-clinic-phone-href">+17374442626</span>
+    <span id="cfg-clinic-website">https://georgetownelitedental.com/</span>
+    <span id="cfg-clinic-email">{{CLINIC_EMAIL}}</span>
+    <span id="cfg-cal-link">https://www.flexbook.me/georgelite/</span>
+    <span id="cfg-privacy-url">https://georgetownelitedental.com/privacy-policy/</span>
+    <span id="cfg-terms-url">{{TERMS_URL}}</span>
+    <span id="cfg-form-action">{{FORM_ACTION_URL}}</span>
+  </div>
+
+  <div class="min-h-screen flex flex-col bg-gradient-to-b from-gold-50 via-ivory to-white">
+
+    <!-- Luxury Champagne Gold Top Hairline -->
+    <div class="gold-rule w-full" aria-hidden="true"></div>
+
+    <!-- =====================================================================
+         SECTION 1: STICKY FROSTED IVORY HEADER (Book Appointment -> Modal)
+    ====================================================================== -->
+    <header class="sticky top-0 z-30 border-b border-stone-200/70 bg-white/85 backdrop-blur-xl">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] sm:h-[74px] flex items-center justify-between gap-3">
+        <!-- Official Inverted Logo (Black + Champagne Gold Arc) -->
+        <a href="#top" aria-label="Georgetown Elite Dental &amp; Implant Center — Home"
+          class="flex items-center gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-lg py-1">
+          <img src="assets/logo-inverted.webp" alt="Georgetown Elite Dental"
+            class="h-10 sm:h-11 lg:h-12 w-auto object-contain shrink-0" />
+          <span class="hidden md:inline-block h-6 w-px bg-stone-200 shrink-0" aria-hidden="true"></span>
+          <span class="hidden md:inline-block text-[11px] uppercase tracking-[0.16em] text-gold-700 font-semibold leading-tight">
+            Dental Implant Center<br />
+            <span class="text-stone-500 font-medium tracking-[0.12em]">Georgetown &amp; Austin, TX</span>
+          </span>
+        </a>
+
+        <!-- Header Actions: Phone Pill + Book Appointment (Opens Calculator Modal) -->
+        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <a href="tel:+17374442626" aria-label="Call Georgetown Elite Dental at (737) 444-2626"
+            class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 sm:px-4 rounded-full bg-white/95 border border-stone-300 text-obsidian-900 hover:bg-ivory font-semibold text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+            <span class="material-symbols-outlined text-[18px] text-gold-700" aria-hidden="true">call</span>
+            <span class="hidden sm:inline">(737) 444-2626</span>
+            <span class="sm:hidden">Call</span>
+          </a>
+          <button type="button" data-open-calc-modal="appointment"
+            class="hidden sm:inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 lg:px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm tracking-wide shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600 focus-visible:ring-offset-2">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span>Book Appointment</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+
+      <!-- =====================================================================
+           SECTION 2: HERO (INSPIRED BY newbrigeviewdental MOBILE & SPLIT FLOW)
+           Mobile: single unified card, doctor photo slots directly after subhead
+           Desktop: 2-column split (glass copy left | doctor photo + 4 pillars right)
+      ====================================================================== -->
+      <section class="relative overflow-hidden py-6 sm:py-10 lg:py-14 bg-gradient-to-b from-gold-100/45 via-gold-50/40 to-ivory">
+        <!-- Subtle ambient luxury glow -->
+        <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-gold-200/35 blur-3xl" aria-hidden="true"></div>
+        <div class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-gold-100/60 blur-3xl" aria-hidden="true"></div>
+
+        <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="rounded-2xl bg-white/85 backdrop-blur-xl border border-gold-200/80 shadow-ivory-card p-5 sm:p-8 flex flex-col items-center text-center md:items-start md:text-left gap-4 sm:gap-5 md:rounded-none md:bg-transparent md:backdrop-blur-none md:border-0 md:shadow-none md:p-0 md:grid md:grid-cols-12 md:gap-6 lg:gap-9 md:items-center">
+
+            <!-- Left Glassmorphic Copy Panel (unwrapped via `contents` on mobile for exact order flow) -->
+            <div class="contents md:flex md:flex-col md:items-start md:gap-4 lg:gap-5 md:col-span-6 md:rounded-2xl md:bg-white/85 md:backdrop-blur-xl md:border md:border-gold-200/80 md:shadow-ivory-card md:p-6 lg:p-8">
+
+              <!-- Order 1: Google Rating Pill -->
+              <a href="#patient-reviews" aria-label="Read Georgetown Elite Dental patient reviews"
+                class="order-1 md:order-1 inline-flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full bg-gold-100/70 border border-gold-300/70 text-obsidian-900 hover:bg-gold-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span id="hero-google-rating" class="text-sm font-bold text-obsidian-950 tabular-nums">4.9</span>
+                <span class="inline-flex items-center gap-0.5 text-star-gold" aria-hidden="true">
+                  <span class="material-symbols-outlined material-symbols-filled text-[15px]">star</span>
+                  <span class="material-symbols-outlined material-symbols-filled text-[15px]">star</span>
+                  <span class="material-symbols-outlined material-symbols-filled text-[15px]">star</span>
+                  <span class="material-symbols-outlined material-symbols-filled text-[15px]">star</span>
+                  <span class="material-symbols-outlined material-symbols-filled text-[15px]">star</span>
+                </span>
+                <span class="text-xs font-semibold tabular-nums"><strong id="hero-google-count">1,600+ Reviews</strong> on Google</span>
+              </a>
+
+              <!-- Order 7 mobile / Order 2 desktop: 50% Off Implant Parts Offer Badge (NO "Single" here, NO dollar prices) -->
+              <span class="order-7 md:order-2 self-center md:self-start text-center md:text-left inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-obsidian-900 text-gold-300 text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full bg-gold-400 shrink-0 animate-pulse" aria-hidden="true"></span>
+                <span id="hero-offer-badge">Special Offer &middot; 50% Off Implant Parts &amp; Components*</span>
+              </span>
+
+              <!-- Order 2 mobile / Order 3 desktop: Direct-response Implant Headline -->
+              <h1 class="order-2 md:order-3 font-bold text-[38px] leading-[42px] sm:text-[46px] sm:leading-[50px] md:text-[38px] md:leading-[42px] lg:text-[50px] lg:leading-[54px] tracking-tight text-obsidian-950">
+                Permanent Dental Implants.
+                <span class="block text-gold-700 mt-1">Smile, Speak &amp; Eat With Confidence.</span>
+              </h1>
+
+              <!-- Order 3 mobile / Order 4 desktop: High-converting Implant Subheading -->
+              <p class="order-3 md:order-4 text-base md:text-[15.5px] md:leading-[24px] lg:text-[17px] lg:leading-[27px] text-stone-600">
+                Stop hiding missing teeth or struggling with loose, uncomfortable dentures.
+                <strong class="font-semibold text-obsidian-900">Dr. Saeid Abbasiyan, DDS</strong> combines engineering-grade precision,
+                an <strong class="font-semibold text-obsidian-900">in-house dental lab</strong>, and custom implant restorations
+                that look, feel, and function like natural teeth.
+              </p>
+
+              <!-- Order 5/6: Hero CTAs (Book Appointment / Check Implant Cost modal | Call button) -->
+              <div class="order-5 md:order-5 flex flex-col sm:flex-row md:flex-col lg:flex-row items-stretch sm:items-center md:items-stretch lg:items-center gap-3 w-full pt-2">
+                <button type="button" data-open-calc-modal="calculator"
+                  class="inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-[15px] tracking-wide shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600 focus-visible:ring-offset-2">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calculate</span>
+                  <span>Check My Implant Cost</span>
+                </button>
+                <a href="tel:+17374442626"
+                  class="inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full bg-white border-2 border-obsidian-900/85 text-obsidian-900 hover:bg-obsidian-900 hover:text-white font-semibold text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+                  <span class="tabular-nums">Call (737) 444-2626</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Order 4 mobile / Right Column desktop: Doctor Team Photo + 4 Trust Pillar Cards -->
+            <div class="order-4 md:order-none md:col-span-6 w-full flex flex-col gap-3 lg:gap-4">
+              <div class="rounded-xl md:rounded-2xl p-1.5 sm:p-2 lg:p-2.5 bg-white/90 backdrop-blur-md border border-gold-300/60 shadow-sm md:shadow-gold-card">
+                <div class="relative overflow-hidden rounded-lg md:rounded-xl bg-ivory">
+                  <img src="assets/dentists-in-georgetown.webp"
+                    alt="Dr. Saeid Abbasiyan and team at Georgetown Elite Dental &amp; Implant Center"
+                    class="w-full aspect-[4/3] md:aspect-[4/3.6] lg:aspect-[4/3.5] object-cover object-top" />
+                  <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian-950/88 via-obsidian-950/45 to-transparent pt-10 pb-3 px-4 text-left">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300">Voted Best Dentist &middot; Implant Center</p>
+                    <p class="text-sm sm:text-base font-bold text-white leading-tight">Dr. Saeid Abbasiyan, DDS &amp; Team</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4 Key Trust Pillars (verified — ZERO pricing) -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-2.5">
+                <div class="p-3 rounded-xl bg-white/95 border border-stone-200/80 text-center shadow-sm flex flex-col items-center justify-center gap-0.5">
+                  <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">precision_manufacturing</span>
+                  <p class="text-[14px] text-obsidian-950 font-bold leading-tight">In-House</p>
+                  <p class="text-[12px] text-stone-500 leading-tight">Dental Lab</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/95 border border-stone-200/80 text-center shadow-sm flex flex-col items-center justify-center gap-0.5">
+                  <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">workspace_premium</span>
+                  <p class="text-[14px] text-obsidian-950 font-bold leading-tight">5-Year</p>
+                  <p class="text-[12px] text-stone-500 leading-tight">Warranty*</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/95 border border-stone-200/80 text-center shadow-sm flex flex-col items-center justify-center gap-0.5">
+                  <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">healing</span>
+                  <p class="text-[14px] text-obsidian-950 font-bold leading-tight">IV Sedation</p>
+                  <p class="text-[12px] text-stone-500 leading-tight">Available</p>
+                </div>
+                <div class="p-3 rounded-xl bg-white/95 border border-stone-200/80 text-center shadow-sm flex flex-col items-center justify-center gap-0.5">
+                  <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">payments</span>
+                  <p class="text-[14px] text-obsidian-950 font-bold leading-tight">CareCredit</p>
+                  <p class="text-[12px] text-stone-500 leading-tight">Financing</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 3: MEET DR. SAEID ABBASIYAN, DDS (MAIN IMPLANT DOCTOR)
+      ====================================================================== -->
+      <section id="meet-doctor" class="scroll-mt-20 py-10 sm:py-14 lg:py-16 bg-gradient-to-b from-ivory via-gold-50/55 to-gold-100/40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="rounded-2xl bg-white/90 backdrop-blur-xl border border-gold-300/60 shadow-ivory-card p-5 sm:p-8 lg:p-10 grid lg:grid-cols-12 gap-6 lg:gap-9 items-center">
+
+            <div class="lg:col-span-5 mx-auto w-full max-w-xs lg:max-w-none">
+              <div class="rounded-2xl p-1.5 bg-obsidian-900 border border-gold-500/70 shadow-gold-card">
+                <div class="relative rounded-xl overflow-hidden bg-obsidian-950">
+                  <img src="assets/dr-saeid-abbasiyan.webp"
+                    alt="Dr. Saeid Abbasiyan, DDS — Dental Implant Specialist in Georgetown, TX"
+                    loading="lazy" class="w-full aspect-[4/5] object-cover object-top" />
+                  <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian-950/90 via-obsidian-950/45 to-transparent p-4">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300">Georgetown Elite Dental</p>
+                    <p class="text-base font-bold text-white leading-snug">Dr. Saeid Abbasiyan, DDS</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 text-center lg:text-left">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gold-100 border border-gold-300/80 text-obsidian-900 text-xs font-semibold">
+                <span class="material-symbols-outlined text-[16px] text-gold-700" aria-hidden="true">stethoscope</span>
+                Dental Implant Specialist
+              </span>
+              <h2 class="mt-3 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+                Dr. Saeid Abbasiyan, DDS
+              </h2>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                Dr. Saeid Abbasiyan is committed to delivering the highest standard of implant dentistry, continually advancing his
+                expertise in <strong class="text-obsidian-900">Implantology, All-on-X full-arch restorations, zygomatic &amp; pterygoid implants,</strong>
+                and digital smile design. With a unique background as a <strong class="text-obsidian-900">former radar engineer</strong>,
+                he brings engineering-level precision to every treatment plan &mdash; all in a calm, judgment-free setting.
+              </p>
+              <p class="mt-3 text-sm text-stone-500 leading-relaxed">
+                Outside of the office, Dr. Abbasiyan enjoys spending time with his wife, Parisa, and their daughter, Alara,
+                along with cycling, playing volleyball, and traveling.
+              </p>
+
+              <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                <div class="flex items-start gap-2.5 rounded-xl bg-ivory border border-stone-200/80 px-3.5 py-2.5">
+                  <span class="material-symbols-outlined text-[18px] text-gold-700 mt-0.5 shrink-0" aria-hidden="true">precision_manufacturing</span>
+                  <span class="text-xs sm:text-sm text-obsidian-900"><strong>Former Radar Engineer</strong> &mdash; engineering-grade precision</span>
+                </div>
+                <div class="flex items-start gap-2.5 rounded-xl bg-ivory border border-stone-200/80 px-3.5 py-2.5">
+                  <span class="material-symbols-outlined text-[18px] text-gold-700 mt-0.5 shrink-0" aria-hidden="true">verified</span>
+                  <span class="text-xs sm:text-sm text-obsidian-900"><strong>In-House Dental Lab</strong> &amp; same-day temps</span>
+                </div>
+              </div>
+
+              <div class="mt-6 flex flex-col sm:flex-row items-center lg:items-start gap-3">
+                <button type="button" data-open-calc-modal="appointment"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm tracking-wide shadow-md transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+                  <span>Book Appointment</span>
+                </button>
+                <a href="https://georgetownelitedental.com/about-us/" target="_blank" rel="noopener noreferrer"
+                  class="w-full sm:w-auto inline-flex items-center justify-center min-h-[48px] px-6 rounded-full border-2 border-obsidian-900 bg-ivory hover:bg-obsidian-900 text-sm font-bold text-obsidian-950 hover:text-white shadow-sm transition-colors">
+                  About Our Practice &rarr;
+                </a>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 4: INTERACTIVE IMPLANT COST CALCULATOR (NO VISIBLE PRICING)
+           Also powers the blurred-backdrop Book Appointment popup modal!
+           Side card showcases the 50% Off Single Implant Parts Special (sp5.webp)
+      ====================================================================== -->
+      <section id="calculator" class="scroll-mt-20 py-10 sm:py-14 lg:py-16 bg-gradient-to-b from-gold-100/40 via-ivory to-white">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+
+          <div class="text-center md:text-left max-w-2xl mx-auto md:mx-0 mb-6 sm:mb-8 flex flex-col items-center md:items-start gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-obsidian-900 text-gold-300 text-xs font-semibold shadow-sm">
+              <span class="material-symbols-outlined text-[16px] text-gold-400" aria-hidden="true">auto_awesome</span>
+              <span>Free 60-Second Estimator &amp; Special Offer</span>
+            </span>
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+              Calculate Your Implant Cost &amp; Check 50% Off Offer Eligibility
+            </h2>
+            <p class="text-sm sm:text-base text-stone-600">
+              Answer a few quick questions to get your personalized dental implant price estimate and itemized breakdown &mdash; plus check eligibility for <strong class="text-obsidian-900">50% Off Implant Parts &amp; Components*</strong>.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-3 md:gap-4">
+            <div class="rounded-2xl bg-white/95 backdrop-blur-xl border border-gold-300/70 shadow-gold-card p-4 sm:p-6 flex flex-col gap-4 md:rounded-none md:bg-transparent md:backdrop-blur-none md:border-0 md:shadow-none md:p-0 md:grid md:grid-cols-12 md:grid-rows-[auto_1fr] md:gap-x-6 lg:gap-x-9 md:gap-y-4 md:items-start">
+
+              <!-- Right Col Row 1: Official Implant Parts 50% Off Special Visual -->
+              <div class="order-1 md:col-start-8 md:col-span-5 md:row-start-1">
+                <div class="flex flex-col gap-2.5 rounded-xl md:rounded-2xl p-0 md:p-2 lg:p-2.5 md:bg-white md:border md:border-gold-300/70 md:shadow-gold-card">
+                  <img src="assets/single-implant-special.webp"
+                    alt="Georgetown Elite Dental Implant Special — 50% off implant parts and components"
+                    loading="lazy"
+                    class="order-2 md:order-1 w-full rounded-lg md:rounded-xl object-cover border border-stone-200/70 md:border-0" />
+                  <div class="order-1 md:order-2 w-full px-3 py-2 rounded-lg bg-obsidian-900 text-white flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="material-symbols-outlined text-[16px] text-gold-400 shrink-0" aria-hidden="true">local_offer</span>
+                      <div class="min-w-0">
+                        <p class="text-[12px] font-bold text-white leading-tight truncate">50% Off Implant Parts*</p>
+                        <p class="text-[10.5px] text-stone-300 leading-tight">Limited-time dental implant special</p>
+                      </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-gold-500 text-obsidian-950 text-[10px] font-bold uppercase shrink-0">50% Off</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Left Col Spanning Both Rows: Live Calculator Card (moved into modal on Book Appointment click!) -->
+              <div class="order-2 md:col-start-1 md:col-span-7 md:row-start-1 md:row-span-2 flex flex-col gap-3">
+                <div id="calc-inline-anchor" hidden aria-hidden="true"></div>
+                <div id="consultation-card" aria-label="Dental Implant Cost Calculator"
+                  class="rounded-2xl bg-white border-2 border-gold-400/90 shadow-gold-card overflow-hidden">
+
+                  <!-- Obsidian + Champagne Gold Progress Header -->
+                  <div id="progress-header" class="px-5 sm:px-7 py-4 bg-obsidian-900 text-white flex flex-col gap-2.5 border-b-2 border-gold-500">
+                    <div class="flex items-center justify-between gap-3">
+                      <span id="step-counter" class="text-xs sm:text-sm font-bold text-gold-400 uppercase tracking-wider tabular-nums">
+                        Step 1 of 8
+                      </span>
+                      <span id="step-hint" class="text-xs text-stone-300">
+                        Personalized estimate &middot; ~60s
+                      </span>
+                    </div>
+                    <div id="progress-track" role="progressbar" aria-label="Implant calculator progress"
+                      aria-valuemin="0" aria-valuemax="100" aria-valuenow="13"
+                      class="w-full h-2 rounded-full bg-obsidian-700 overflow-hidden">
+                      <div id="progress-bar" class="h-full bg-gold-500 rounded-full transition-all duration-500 ease-out"
+                        style="width: 13%;"></div>
+                    </div>
+                  </div>
+
+                  <!-- Screen Reader Live Region -->
+                  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+                  <!-- Dynamic Question Container -->
+                  <div id="question-view" class="px-5 sm:px-7 py-5 sm:py-6"></div>
+
+                  <!-- Contact Form Container -->
+                  <div id="contact-view" class="hidden px-5 sm:px-7 py-5 sm:py-6">
+                    <form id="lead-form" action="{{FORM_ACTION_URL}}" method="POST" target="gform_target" novalidate class="step-enter">
+                      <input type="hidden" id="h_patient_type" name="{{ENTRY_ID_PATIENT_TYPE}}" value="" />
+                      <input type="hidden" id="h_q2_answer" name="{{ENTRY_ID_Q2_ANSWER}}" value="" />
+                      <input type="hidden" id="h_other_specify" name="{{ENTRY_ID_OTHER_SPECIFY}}" value="" />
+                      <input type="hidden" id="h_q3_answer" name="{{ENTRY_ID_Q3_ANSWER}}" value="" />
+                      <input type="hidden" id="h_concern_text" name="{{ENTRY_ID_CONCERN_TEXT}}" value="" />
+                      <input type="hidden" id="h_appt_details" name="{{ENTRY_ID_APPT_DETAILS}}" value="" />
+                      <input type="hidden" id="h_callback_time" name="{{ENTRY_ID_CALLBACK_TIME}}" value="" />
+                      <input type="hidden" id="h_q4_answer" name="{{ENTRY_ID_Q4_ANSWER}}" value="" />
+                      <input type="hidden" id="h_q5_answer" name="{{ENTRY_ID_Q5_ANSWER}}" value="" />
+                      <input type="hidden" id="h_q6_answer" name="{{ENTRY_ID_Q6_ANSWER}}" value="" />
+                      <input type="hidden" id="h_q7_answer" name="{{ENTRY_ID_Q7_ANSWER}}" value="" />
+                      <input type="hidden" id="h_offer_path" name="{{ENTRY_ID_OFFER_PATH}}" value="" />
+                      <input type="hidden" id="h_fname" name="{{ENTRY_ID_FNAME}}" value="" />
+                      <input type="hidden" id="h_phone" name="{{ENTRY_ID_PHONE}}" value="" />
+                      <input type="hidden" id="h_email" name="{{ENTRY_ID_EMAIL}}" value="" />
+                      <input type="hidden" id="h_contact_pref" name="{{ENTRY_ID_CONTACT_PREF}}" value="" />
+                      <input type="hidden" id="h_insurance" name="{{ENTRY_ID_INSURANCE}}" value="" />
+                      <input type="hidden" id="h_location_pref" name="{{ENTRY_ID_LOCATION_PREF}}" value="" />
+
+                      <!-- Dynamic Offer Badge (Form A) -->
+                      <div id="contact-badge" class="hidden mb-3">
+                        <span id="contact-badge-text" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gold-100 text-obsidian-900 border border-gold-400">
+                          <span aria-hidden="true">&#10003;</span>
+                          50% Off Single Implant Parts &amp; Components Selected*
+                        </span>
+                      </div>
+
+                      <h3 id="contact-headline" tabindex="-1"
+                        class="text-xl sm:text-2xl font-bold text-obsidian-950 leading-snug focus:outline-none">
+                        Where should we send your pricing breakdown?
+                      </h3>
+                      <p id="contact-subhead" class="mt-1.5 text-sm text-stone-600 leading-relaxed">
+                        Enter your details below to reveal your personalized Georgetown Elite Dental estimate and itemized breakdown.
+                      </p>
+
+                      <div class="mt-5 space-y-4">
+                        <div>
+                          <label for="input-fullname" class="block text-sm font-bold text-obsidian-900 mb-1">
+                            Full name <span class="text-rose-600" aria-hidden="true">*</span>
+                          </label>
+                          <input type="text" id="input-fullname" autocomplete="name" required placeholder="Jane Smith"
+                            aria-required="true" aria-describedby="err-fullname"
+                            class="w-full min-h-[48px] px-4 rounded-xl border border-stone-300 bg-white text-base text-obsidian-900 placeholder:text-stone-400 transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25" />
+                          <p id="err-fullname" role="alert" class="hidden mt-1 text-xs font-bold text-rose-600"></p>
+                        </div>
+
+                        <div>
+                          <label for="input-phone" class="block text-sm font-bold text-obsidian-900 mb-1">
+                            Phone number <span class="text-rose-600" aria-hidden="true">*</span>
+                          </label>
+                          <div id="phone-input-wrap"
+                            class="flex items-stretch rounded-xl border border-stone-300 bg-white overflow-hidden transition-colors focus-within:border-gold-500 focus-within:ring-2 focus-within:ring-gold-500/25">
+                            <span class="inline-flex items-center gap-1.5 px-3 bg-ivory border-r border-stone-200 text-sm font-bold text-obsidian-900 shrink-0 select-none" aria-hidden="true">
+                              <span>&#127482;&#127480;</span>
+                              <span>+1</span>
+                            </span>
+                            <input type="tel" id="input-phone" autocomplete="tel-national" inputmode="tel" required
+                              maxlength="14" placeholder="(737) 555-0199" aria-required="true"
+                              aria-describedby="hint-phone err-phone"
+                              class="w-full min-h-[48px] px-3.5 bg-white text-base tabular-nums text-obsidian-900 placeholder:text-stone-400 focus:outline-none" />
+                          </div>
+                          <p id="hint-phone" class="mt-1 text-[12px] text-stone-500">US 10-digit numbers only &mdash; auto-formats as you type or paste.</p>
+                          <p id="err-phone" role="alert" class="hidden mt-1 text-xs font-bold text-rose-600"></p>
+                        </div>
+
+                        <div>
+                          <label for="input-email" class="block text-sm font-bold text-obsidian-900 mb-1">
+                            Email address <span class="text-rose-600" aria-hidden="true">*</span>
+                          </label>
+                          <input type="email" id="input-email" autocomplete="email" inputmode="email" required
+                            placeholder="jane@example.com" aria-required="true" aria-describedby="err-email"
+                            class="w-full min-h-[48px] px-4 rounded-xl border border-stone-300 bg-white text-base text-obsidian-900 placeholder:text-stone-400 transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25" />
+                          <p id="err-email" role="alert" class="hidden mt-1 text-xs font-bold text-rose-600"></p>
+                        </div>
+
+                        <div>
+                          <label for="input-location" class="block text-sm font-bold text-obsidian-900 mb-1">
+                            Preferred office <span class="font-normal text-stone-500">(optional)</span>
+                          </label>
+                          <select id="input-location"
+                            class="w-full min-h-[48px] px-4 rounded-xl border border-stone-300 bg-white text-base text-obsidian-900 transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25">
+                            <option value="Georgetown Office (1512 Leander Rd)">Georgetown Office &mdash; 1512 Leander Rd</option>
+                            <option value="Austin Office (11672 Jollyville Rd)">Austin Office &mdash; 11672 Jollyville Rd</option>
+                            <option value="Either location works">Either location works for me</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label for="input-insurance" class="block text-sm font-bold text-obsidian-900 mb-1">
+                            Dental insurance provider <span class="font-normal text-stone-500">(optional)</span>
+                          </label>
+                          <input type="text" id="input-insurance" maxlength="120"
+                            placeholder="e.g., Delta Dental, Aetna, Cigna, BCBS of TX, or None" aria-describedby="hint-insurance"
+                            class="w-full min-h-[48px] px-4 rounded-xl border border-stone-300 bg-white text-base text-obsidian-900 placeholder:text-stone-400 transition-colors focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25" />
+                          <p id="hint-insurance" class="mt-1 text-[12px] text-stone-500">Carrier name only (no member ID numbers). We verify 21+ PPO plans before your visit.</p>
+                        </div>
+
+                        <fieldset aria-describedby="err-contact-pref">
+                          <legend class="block text-sm font-bold text-obsidian-900 mb-2">
+                            How would you prefer us to contact you? <span class="text-rose-600" aria-hidden="true">*</span>
+                          </legend>
+                          <div id="contact-pref-group" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <label class="pref-card relative flex items-center justify-center sm:flex-col gap-1.5 min-h-[52px] px-3 py-2.5 rounded-xl border-2 border-stone-200 bg-white cursor-pointer text-xs sm:text-sm font-bold text-obsidian-900 transition-all hover:border-gold-300 has-[:checked]:border-gold-500 has-[:checked]:bg-gold-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-500">
+                              <input type="radio" name="contact_pref_ui" value="Phone call" class="sr-only" />
+                              <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">call</span>
+                              <span>Phone call</span>
+                            </label>
+                            <label class="pref-card relative flex items-center justify-center sm:flex-col gap-1.5 min-h-[52px] px-3 py-2.5 rounded-xl border-2 border-stone-200 bg-white cursor-pointer text-xs sm:text-sm font-bold text-obsidian-900 transition-all hover:border-gold-300 has-[:checked]:border-gold-500 has-[:checked]:bg-gold-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-500">
+                              <input type="radio" name="contact_pref_ui" value="Text message" class="sr-only" />
+                              <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">sms</span>
+                              <span>Text message</span>
+                            </label>
+                            <label class="pref-card relative flex items-center justify-center sm:flex-col gap-1.5 min-h-[52px] px-3 py-2.5 rounded-xl border-2 border-stone-200 bg-white cursor-pointer text-xs sm:text-sm font-bold text-obsidian-900 transition-all hover:border-gold-300 has-[:checked]:border-gold-500 has-[:checked]:bg-gold-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-500">
+                              <input type="radio" name="contact_pref_ui" value="Email" class="sr-only" />
+                              <span class="material-symbols-outlined text-[20px] text-gold-700" aria-hidden="true">mail</span>
+                              <span>Email</span>
+                            </label>
+                          </div>
+                          <p id="err-contact-pref" role="alert" class="hidden mt-1 text-xs font-bold text-rose-600"></p>
+                        </fieldset>
+
+                        <div class="pt-0.5">
+                          <label class="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px]">
+                            <input type="checkbox" id="input-consent" required aria-required="true" aria-describedby="err-consent"
+                              class="mt-0.5 w-5 h-5 rounded border-stone-300 accent-obsidian-900 shrink-0 focus-visible:ring-2 focus-visible:ring-gold-500" />
+                            <span class="text-xs sm:text-[13px] text-stone-600 leading-relaxed">
+                              By submitting, you agree to be contacted by Georgetown Elite Dental &amp; Implant Center regarding your implant inquiry.
+                              <a href="https://georgetownelitedental.com/privacy-policy/" target="_blank" rel="noopener noreferrer"
+                                class="text-gold-700 font-bold underline underline-offset-2 hover:text-obsidian-900">Privacy Policy</a>
+                            </span>
+                          </label>
+                          <p id="err-consent" role="alert" class="hidden mt-1 text-xs font-bold text-rose-600"></p>
+                        </div>
+                      </div>
+
+                      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:items-center gap-2.5">
+                        <button type="button" id="contact-back-btn"
+                          class="min-h-[48px] px-5 rounded-full border border-stone-300 bg-white text-sm font-bold text-obsidian-900 hover:bg-ivory transition-colors sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+                          &larr; Back
+                        </button>
+                        <button type="submit" id="contact-submit-btn"
+                          class="flex-1 min-h-[50px] px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm sm:text-[15px] tracking-wide shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600 focus-visible:ring-offset-2">
+                          SHOW MY PRICING BREAKDOWN
+                        </button>
+                      </div>
+
+                      <p class="mt-3.5 flex items-center justify-center gap-1.5 text-[12px] text-stone-500 text-center">
+                        <span class="material-symbols-outlined text-[15px] text-gold-700" aria-hidden="true">lock</span>
+                        Your information is kept confidential and never sold.
+                      </p>
+                    </form>
+
+                    <iframe name="gform_target" id="gform_target" title="Form submission target" class="hidden" aria-hidden="true"></iframe>
+                  </div>
+
+                  <!-- Personalized Result & Full Pricing Breakdown (ONLY place prices appear!) -->
+                  <div id="result-view" class="hidden px-5 sm:px-7 py-6 sm:py-8 text-center"></div>
+                </div>
+
+                <!-- Trust strip below calculator (desktop) -->
+                <div class="hidden md:flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-semibold text-stone-600 pt-0.5">
+                  <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> Private &amp; secure</span>
+                  <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> No hidden fees</span>
+                  <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> 50% off implant parts*</span>
+                </div>
+              </div>
+
+              <!-- Right Col Row 2: Included With Your Estimate -->
+              <div class="order-3 md:col-start-8 md:col-span-5 md:row-start-2 grid grid-cols-1 gap-2.5 rounded-xl md:rounded-2xl bg-ivory md:bg-white border border-stone-200/80 p-4 sm:p-5 md:shadow-sm">
+                <p class="text-xs font-bold uppercase tracking-[0.14em] text-gold-700">Unlocked In Your Result</p>
+                <div class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[18px] text-success shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+                  <p class="text-sm text-obsidian-900">Your estimated total &amp; full itemized breakdown based on implant type and arch</p>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[18px] text-success shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+                  <p class="text-sm text-obsidian-900">Eligibility check for <strong>50% Off Implant Parts &amp; Components*</strong></p>
+                </div>
+                <div class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[18px] text-success shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+                  <p class="text-sm text-obsidian-900">Direct online booking link &amp; CareCredit financing options</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mobile Trust Strip -->
+            <div class="flex md:hidden flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-semibold text-stone-600 pt-0.5">
+              <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> Private &amp; secure</span>
+              <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> No hidden fees</span>
+              <span class="inline-flex items-center gap-1"><span class="text-success font-bold" aria-hidden="true">&#10003;</span> 50% off implant parts*</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 5: BEFORE & AFTER RESULTS GALLERY (/lp/dental-implants/)
+      ====================================================================== -->
+      <section id="gallery" class="scroll-mt-20 bg-obsidian-950 text-white py-12 sm:py-16">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-9">
+            <p class="text-xs font-bold uppercase tracking-[0.22em] text-gold-400">Before &amp; After Results</p>
+            <h2 class="mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
+              Real Dental Implant Transformations
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-stone-300 leading-relaxed">
+              Explore real patient outcomes performed by Dr. Saeid Abbasiyan at Georgetown Elite Dental &amp; Implant Center.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+            <article class="rounded-2xl overflow-hidden bg-obsidian-800 border border-gold-500/30 p-3 sm:p-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/5b1.jpg" alt="Before dental implant replacing missing front tooth" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-obsidian-950/85 text-white text-[10px] font-bold uppercase tracking-wider">Before</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/5a1.jpg" alt="After dental implant front tooth crown restoration" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-gold-500 text-obsidian-950 text-[10px] font-bold uppercase tracking-wider">After</span>
+                </div>
+              </div>
+              <p class="mt-3 text-sm font-semibold text-white">Front-Tooth Implant &amp; Custom Crown</p>
+            </article>
+
+            <article class="rounded-2xl overflow-hidden bg-obsidian-800 border border-gold-500/30 p-3 sm:p-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/6b1.jpg" alt="Before full smile dental implant restoration" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-obsidian-950/85 text-white text-[10px] font-bold uppercase tracking-wider">Before</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/6a1.jpg" alt="After full smile dental implant restoration" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-gold-500 text-obsidian-950 text-[10px] font-bold uppercase tracking-wider">After</span>
+                </div>
+              </div>
+              <p class="mt-3 text-sm font-semibold text-white">Full Smile Restoration with Dental Implants</p>
+            </article>
+
+            <article class="rounded-2xl overflow-hidden bg-obsidian-800 border border-gold-500/30 p-3 sm:p-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/4b1.jpg" alt="Before dual full-arch dental implant treatment" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-obsidian-950/85 text-white text-[10px] font-bold uppercase tracking-wider">Before</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/4a1.jpg" alt="After dual full-arch fixed dental implants" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-gold-500 text-obsidian-950 text-[10px] font-bold uppercase tracking-wider">After</span>
+                </div>
+              </div>
+              <p class="mt-3 text-sm font-semibold text-white">Full-Arch Fixed Implant Bridge Restoration</p>
+            </article>
+
+            <article class="rounded-2xl overflow-hidden bg-obsidian-800 border border-gold-500/30 p-3 sm:p-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/7b1.jpg" alt="Before upper arch dental implant replacement" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-obsidian-950/85 text-white text-[10px] font-bold uppercase tracking-wider">Before</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+                  <img src="assets/before-after/7a1.jpg" alt="After upper arch fixed dental implant bridge" loading="lazy" class="w-full h-full object-cover" />
+                  <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-gold-500 text-obsidian-950 text-[10px] font-bold uppercase tracking-wider">After</span>
+                </div>
+              </div>
+              <p class="mt-3 text-sm font-semibold text-white">Upper-Arch Fixed Implant Transformation</p>
+            </article>
+          </div>
+
+          <p class="mt-4 text-center text-[11px] text-stone-400">*Results may vary from person to person.</p>
+          <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" data-open-calc-modal="appointment"
+              class="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-full bg-gold-500 hover:bg-gold-400 text-obsidian-950 text-sm font-bold tracking-wide transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+              Book Appointment
+            </button>
+            <a href="https://georgetownelitedental.com/smile-gallery/" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center justify-center min-h-[48px] px-6 rounded-full border border-gold-400/70 text-gold-300 hover:bg-gold-500 hover:text-obsidian-950 text-sm font-semibold transition-colors">
+              View Full Smile Gallery &rarr;
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 6: TYPES OF DENTAL IMPLANTS (FROM /lp/dental-implants/, NO PRICES)
+      ====================================================================== -->
+      <section id="implant-types" class="scroll-mt-20 py-12 sm:py-16 bg-white border-b border-stone-200/70">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-9">
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-gold-700">Types of Dental Implants</p>
+            <h2 class="mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+              Permanent, Natural-Looking Tooth Replacement
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-stone-600">
+              Every case is customized by Dr. Saeid Abbasiyan to restore your bite, protect your jawbone, and give you a confident, lasting smile.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <button type="button" data-open-calc-modal="calculator"
+              class="text-left group flex flex-col rounded-2xl bg-ivory border border-stone-200 hover:border-gold-500 p-5 transition-all hover:shadow-md">
+              <span class="w-10 h-10 rounded-xl bg-obsidian-900 text-gold-400 flex items-center justify-center mb-3">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">dentistry</span>
+              </span>
+              <h3 class="text-lg font-bold text-obsidian-950 group-hover:text-gold-700 transition-colors">Single Tooth Implant</h3>
+              <p class="mt-2 text-sm text-stone-600 leading-relaxed flex-1">
+                Paired with a custom crown to restore full function and aesthetics without affecting adjacent teeth.
+              </p>
+              <span class="mt-4 text-xs font-bold uppercase tracking-wider text-gold-700">Check Pricing &amp; 50% Off* &rarr;</span>
+            </button>
+
+            <button type="button" data-open-calc-modal="calculator"
+              class="text-left group flex flex-col rounded-2xl bg-ivory border border-stone-200 hover:border-gold-500 p-5 transition-all hover:shadow-md">
+              <span class="w-10 h-10 rounded-xl bg-obsidian-900 text-gold-400 flex items-center justify-center mb-3">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">medical_services</span>
+              </span>
+              <h3 class="text-lg font-bold text-obsidian-950 group-hover:text-gold-700 transition-colors">Multiple Tooth Implants</h3>
+              <p class="mt-2 text-sm text-stone-600 leading-relaxed flex-1">
+                Supports individual crowns or an implant-supported bridge as a strong alternative to removable partials.
+              </p>
+              <span class="mt-4 text-xs font-bold uppercase tracking-wider text-gold-700">Calculate Estimate &rarr;</span>
+            </button>
+
+            <button type="button" data-open-calc-modal="calculator"
+              class="text-left group flex flex-col rounded-2xl bg-ivory border border-stone-200 hover:border-gold-500 p-5 transition-all hover:shadow-md">
+              <span class="w-10 h-10 rounded-xl bg-obsidian-900 text-gold-400 flex items-center justify-center mb-3">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">all_inclusive</span>
+              </span>
+              <h3 class="text-lg font-bold text-obsidian-950 group-hover:text-gold-700 transition-colors">Full Arch (All-on-4)</h3>
+              <p class="mt-2 text-sm text-stone-600 leading-relaxed flex-1">
+                Complete non-removable prosthetic arch anchored on four strategically placed implants &mdash; often same-day temps.
+              </p>
+              <span class="mt-4 text-xs font-bold uppercase tracking-wider text-gold-700">Calculate Estimate &rarr;</span>
+            </button>
+
+            <button type="button" data-open-calc-modal="calculator"
+              class="text-left group flex flex-col rounded-2xl bg-ivory border border-stone-200 hover:border-gold-500 p-5 transition-all hover:shadow-md">
+              <span class="w-10 h-10 rounded-xl bg-obsidian-900 text-gold-400 flex items-center justify-center mb-3">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">verified_user</span>
+              </span>
+              <h3 class="text-lg font-bold text-obsidian-950 group-hover:text-gold-700 transition-colors">All-on-6(X) Implants</h3>
+              <p class="mt-2 text-sm text-stone-600 leading-relaxed flex-1">
+                Six implants with optional zygomatic or pterygoid anchorage for enhanced stability and severe bone loss cases.
+              </p>
+              <span class="mt-4 text-xs font-bold uppercase tracking-wider text-gold-700">Calculate Estimate &rarr;</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 7: BENEFITS OF DENTAL IMPLANTS (GEORGETOWN LP 2-COL SPLIT)
+      ====================================================================== -->
+      <section class="py-12 sm:py-16 bg-obsidian-900 text-white border-y border-gold-500/40">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div class="lg:col-span-5 text-center lg:text-left">
+            <span class="text-xs font-bold uppercase tracking-[0.2em] text-gold-400">Gold Standard Tooth Replacement</span>
+            <h2 class="mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
+              Benefits of Dental Implants
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-stone-300 leading-relaxed">
+              Dental implants are the gold standard for replacing missing teeth, offering unmatched durability, stability,
+              and aesthetics. Dr. Saeid Abbasiyan customizes every plan to restore your bite and protect your long-term oral health.
+            </p>
+            <div class="mt-6 flex flex-col sm:flex-row items-center lg:items-start gap-3">
+              <button type="button" data-open-calc-modal="appointment"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-gold-500 hover:bg-gold-400 text-obsidian-950 font-bold text-sm tracking-wide transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+                <span>Book Appointment</span>
+              </button>
+              <a href="tel:+17374442626"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full border border-gold-400/70 text-gold-300 hover:bg-gold-500 hover:text-obsidian-950 font-semibold text-sm transition-colors tabular-nums">
+                <span>Call (737) 444-2626</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <ul class="grid sm:grid-cols-2 gap-4 text-sm sm:text-[15px] text-stone-200">
+              <li class="flex items-start gap-3 border-b border-stone-800 pb-3.5">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">Look, feel &amp; function like natural teeth</strong> for a seamless smile</span>
+              </li>
+              <li class="flex items-start gap-3 border-b border-stone-800 pb-3.5">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">Prevent bone loss</strong> and help preserve your facial structure</span>
+              </li>
+              <li class="flex items-start gap-3 border-b border-stone-800 pb-3.5">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">Restore full chewing ability</strong> so you can enjoy your favorite foods</span>
+              </li>
+              <li class="flex items-start gap-3 border-b border-stone-800 pb-3.5">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">Long-lasting solution</strong> with proper care &mdash; often decades or more</span>
+              </li>
+              <li class="flex items-start gap-3 border-b sm:border-b-0 border-stone-800 pb-3.5 sm:pb-0">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">No slipping or discomfort</strong> like removable dentures or bridges</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[20px] text-gold-400 mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span><strong class="text-white">Improved speech &amp; confidence</strong> in everyday life</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 8: PATIENT REVIEWS (BRIDGEVIEW STYLE — GOOGLE LINK ONLY)
+      ====================================================================== -->
+      <section id="patient-reviews" class="scroll-mt-20 py-12 sm:py-16 bg-white">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center max-w-2xl mx-auto mb-8 sm:mb-10 flex flex-col items-center gap-2">
+            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-ivory border border-stone-200 shadow-sm text-xs font-bold text-obsidian-900">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span>Google Reviews</span>
+            </span>
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+              What Patients Say About Georgetown Elite Dental
+            </h2>
+            <div class="flex flex-wrap items-center justify-center gap-2 text-sm sm:text-base text-stone-600 tabular-nums">
+              <span id="section-google-rating" class="font-bold text-obsidian-950">4.9</span>
+              <span class="inline-flex items-center gap-0.5 text-star-gold" aria-hidden="true">
+                <span class="material-symbols-outlined material-symbols-filled text-[18px]">star</span>
+                <span class="material-symbols-outlined material-symbols-filled text-[18px]">star</span>
+                <span class="material-symbols-outlined material-symbols-filled text-[18px]">star</span>
+                <span class="material-symbols-outlined material-symbols-filled text-[18px]">star</span>
+                <span class="material-symbols-outlined material-symbols-filled text-[18px]">star</span>
+              </span>
+              <span id="section-google-count-wrap">based on <strong id="section-google-count" class="font-bold text-obsidian-950">1,600+</strong> reviews</span>
+            </div>
+            <p class="text-xs text-stone-400 md:hidden">Swipe left to read all 10 reviews &rarr;</p>
+          </div>
+
+          <div id="reviews-grid"
+            class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar md:grid md:grid-cols-2 lg:grid-cols-3 md:overflow-visible md:gap-5 md:pb-0 items-start md:items-stretch">
+          </div>
+
+          <div class="mt-8 text-center">
+            <a href="https://maps.app.goo.gl/kDFEuZ8qzhWfxNuRA" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-white hover:bg-gold-50 border-2 border-gold-400 text-obsidian-900 text-sm font-bold shadow-sm transition-colors">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span>Read Georgetown Elite Dental Reviews on Google</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 9: WATCH REAL DENTAL IMPLANT JOURNEYS (BRIDGEVIEW 2-TIER)
+           9 Quick Patient Stories (swipe strip) + 5 Featured Case Testimonials
+      ====================================================================== -->
+      <section id="video-reviews" class="scroll-mt-20 py-12 sm:py-16 bg-gradient-to-b from-ivory via-gold-50/40 to-white border-t border-stone-200/70">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
+          <div class="text-center max-w-2xl mx-auto flex flex-col items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-gold-300 shadow-sm text-xs font-bold text-gold-700">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_circle</span>
+              <span>Patient Video Stories</span>
+            </span>
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+              Watch Real Dental Implant Journeys
+            </h2>
+            <p class="text-sm sm:text-base text-stone-600">
+              Hear directly from Georgetown Elite Dental &amp; Implant Center patients about their experience and smile results.
+            </p>
+          </div>
+
+          <!-- Quick Patient Video Stories Strip (9 Georgetown YouTube testimonials) -->
+          <div class="flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-white border border-gold-300 flex items-center justify-center text-gold-700 shadow-sm shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bolt</span>
+                </span>
+                <div>
+                  <h3 class="text-lg font-bold text-obsidian-950 leading-tight">Quick Patient Stories</h3>
+                  <p class="text-xs sm:text-sm text-stone-500">9 short patient stories &mdash; swipe or scroll to watch</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="hidden md:inline-flex items-center px-3 py-1 rounded-full bg-white border border-stone-200 text-[11px] font-bold text-obsidian-900 tabular-nums">9 STORIES</span>
+                <div class="hidden sm:flex items-center gap-1.5">
+                  <button type="button" id="vid-prev" aria-label="Previous videos"
+                    class="w-10 h-10 rounded-full border border-stone-300 bg-white hover:bg-gold-50 hover:border-gold-500 text-obsidian-900 flex items-center justify-center shadow-sm transition-colors">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button type="button" id="vid-next" aria-label="Next videos"
+                    class="w-10 h-10 rounded-full border border-stone-300 bg-white hover:bg-gold-50 hover:border-gold-500 text-obsidian-900 flex items-center justify-center shadow-sm transition-colors">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="videos-featured-track" class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 no-scrollbar"></div>
+          </div>
+
+          <!-- Featured Case Study & Full Patient Testimonials (wide lead card + 2-col grid) -->
+          <div class="flex flex-col gap-5">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-white border border-gold-300 flex items-center justify-center text-gold-700 shadow-sm shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_display</span>
+                </span>
+                <div>
+                  <h3 class="text-lg font-bold text-obsidian-950 leading-tight">Featured Case Study &amp; Patient Testimonials</h3>
+                  <p class="text-xs sm:text-sm text-stone-500">5 transformation stories directly from Georgetown Elite Dental patients</p>
+                </div>
+              </div>
+              <span class="hidden md:inline-flex items-center px-3 py-1 rounded-full bg-white border border-stone-200 text-[11px] font-bold text-obsidian-900 tabular-nums">5 STORIES</span>
+            </div>
+            <div id="videos-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+          </div>
+
+          <div class="text-center pt-1">
+            <button type="button" data-open-calc-modal="appointment"
+              class="inline-flex items-center justify-center gap-2 min-h-[50px] px-8 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm sm:text-base tracking-wide shadow-md transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+              <span>Book Appointment</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SECTION 10: DENTAL IMPLANT FAQ (NO VISIBLE PRICING — DIRECTS TO CALC)
+      ====================================================================== -->
+      <section id="faq" class="scroll-mt-20 py-12 sm:py-16 bg-white border-t border-stone-200/70">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-8">
+          <div class="text-center max-w-2xl mx-auto flex flex-col items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-ivory border border-stone-200 text-xs font-bold text-gold-700">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+              <span>Common Questions</span>
+            </span>
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-obsidian-950">
+              Dental Implant Frequently Asked Questions
+            </h2>
+            <p class="text-sm sm:text-base text-stone-600">
+              Clear answers about implant options, bone loss solutions, comfort, financing, and our 5-year warranty.*
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <details open class="group rounded-xl bg-ivory border border-stone-200/80 p-5 sm:p-6 shadow-sm">
+              <summary class="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-bold text-obsidian-950">
+                <span>What is included in your full-arch All-on-4 and All-on-6(X) packages?</span>
+                <span class="material-symbols-outlined text-gold-700 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                Both all-inclusive per-arch plans include extractions, bone grafting, IV sedation, implant placement, a same-day temporary implant-supported bridge (when clinically appropriate), multiple provisional bridges during healing, your final in-house zirconia bridge, a night guard, and a 5-year warranty.* Use our cost calculator above to see your personalized estimate and breakdown.
+              </p>
+            </details>
+
+            <details class="group rounded-xl bg-ivory border border-stone-200/80 p-5 sm:p-6 shadow-sm">
+              <summary class="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-bold text-obsidian-950">
+                <span>How does the 50% Off Single Implant Parts &amp; Components special work?</span>
+                <span class="material-symbols-outlined text-gold-700 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                For single-tooth implant cases only, patients may qualify for 50% off all implant parts and components. Click <strong>Book Appointment</strong> or complete the short estimator to check eligibility and have our coordinators prepare an itemized written quote.
+              </p>
+            </details>
+
+            <details class="group rounded-xl bg-ivory border border-stone-200/80 p-5 sm:p-6 shadow-sm">
+              <summary class="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-bold text-obsidian-950">
+                <span>Can I get dental implants if I have experienced bone loss?</span>
+                <span class="material-symbols-outlined text-gold-700 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                Yes &mdash; bone loss does not automatically disqualify you. Dr. Abbasiyan uses 3D CBCT imaging and offers angled All-on-4 placement as well as advanced zygomatic, pterygoid, and lingual implants designed for patients previously told they were not candidates.
+              </p>
+            </details>
+
+            <details class="group rounded-xl bg-ivory border border-stone-200/80 p-5 sm:p-6 shadow-sm">
+              <summary class="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-bold text-obsidian-950">
+                <span>Can I receive teeth the same day as implant surgery?</span>
+                <span class="material-symbols-outlined text-gold-700 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                In many qualifying full-arch cases, our in-house dental lab enables a fixed temporary implant-supported bridge to be placed the same day as surgery. Your final zirconia bridge is secured once osseointegration is confirmed.
+              </p>
+            </details>
+
+            <details class="group rounded-xl bg-ivory border border-stone-200/80 p-5 sm:p-6 shadow-sm">
+              <summary class="flex items-center justify-between gap-4 cursor-pointer list-none text-base sm:text-lg font-bold text-obsidian-950">
+                <span>Do you accept dental insurance and flexible financing?</span>
+                <span class="material-symbols-outlined text-gold-700 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <p class="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
+                Yes. We accept 21+ major PPO dental plans &mdash; including Aetna PPO, Delta Dental, Cigna PPO, BCBS of TX, Humana PPO, MetLife, UnitedHealthcare, Principal, Sun Life, GEHA, and United Concordia &mdash; and offer CareCredit and flexible financing options.
+              </p>
+            </details>
+          </div>
+
+          <div class="text-center">
+            <button type="button" data-open-calc-modal="calculator"
+              class="inline-flex items-center justify-center gap-2 min-h-[50px] px-8 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm sm:text-base tracking-wide shadow-md transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
+              <span>Calculate My Implant Cost</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================================
+         SECTION 11: CLEAN LANDING-PAGE FOOTER (SIMPLE & TO THE POINT)
+    ====================================================================== -->
+    <footer class="bg-obsidian-950 text-stone-300 border-t-2 border-gold-500 py-12 px-4 sm:px-6">
+      <div class="max-w-4xl mx-auto flex flex-col items-center text-center gap-6">
+        <div class="flex flex-col items-center gap-3">
+          <img src="assets/logo.webp" alt="Georgetown Elite Dental &amp; Implant Center" class="h-14 w-auto object-contain" />
+          <div class="flex flex-col items-center gap-1">
+            <p class="text-base font-bold text-white leading-tight">Georgetown Elite Dental &amp; Implant Center</p>
+            <p class="text-sm text-stone-300">
+              <a href="https://maps.app.goo.gl/kDFEuZ8qzhWfxNuRA" target="_blank" rel="noopener noreferrer"
+                class="hover:text-gold-300 underline underline-offset-2 transition-colors">
+                1512 Leander Rd, Georgetown, TX 78628
+              </a>
+            </p>
+            <p class="text-sm text-stone-300 tabular-nums">
+              <a href="tel:+17374442626" class="text-gold-300 hover:text-white font-semibold underline underline-offset-2 transition-colors">(737) 444-2626</a>
+              <span aria-hidden="true"> &middot; </span>
+              <a href="https://georgetownelitedental.com/" target="_blank" rel="noopener noreferrer"
+                class="hover:text-gold-300 underline underline-offset-2 transition-colors">georgetownelitedental.com</a>
+            </p>
+          </div>
+        </div>
+
+        <nav aria-label="Footer legal links" class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm">
+          <a href="https://georgetownelitedental.com/privacy-policy/" target="_blank" rel="noopener noreferrer"
+            class="text-stone-200 hover:text-gold-300 underline underline-offset-4 transition-colors">Privacy Policy</a>
+          <span class="text-stone-700 hidden sm:inline" aria-hidden="true">|</span>
+          <a href="https://georgetownelitedental.com/accessibility-statement/" target="_blank" rel="noopener noreferrer"
+            class="text-stone-200 hover:text-gold-300 underline underline-offset-4 transition-colors">Accessibility Statement</a>
+          <span class="text-stone-700 hidden sm:inline" aria-hidden="true">|</span>
+          <a id="footer-terms-link" href="{{TERMS_URL}}" target="_blank" rel="noopener noreferrer"
+            class="text-stone-200 hover:text-gold-300 underline underline-offset-4 transition-colors">Terms &amp; Conditions</a>
+        </nav>
+
+        <p id="terms-demo-note" class="hidden text-[11px] font-medium text-gold-200 bg-obsidian-800 border border-gold-500/40 rounded-lg px-3 py-1.5">
+          Placeholder: replace <code>{{TERMS_URL}}</code> if Georgetown Elite Dental provides a separate Terms &amp; Conditions URL.
+        </p>
+
+        <p class="text-[11px] text-stone-400 leading-relaxed max-w-2xl">
+          *50% off implant parts &amp; components applies to single implants only. All-on-4 and All-on-6(X) full-arch
+          packages include a 5-year warranty subject to clinic terms and routine maintenance. Results may vary from person
+          to person. Please do not submit sensitive medical records, insurance ID numbers, or Social Security numbers online.
+        </p>
+        <p class="text-[10px] text-stone-500 leading-relaxed max-w-xl pt-3 border-t border-stone-800/80">
+          This site is not a part of the Facebook&trade; website or Facebook Inc. Additionally, this site is NOT endorsed
+          by Facebook&trade; in any way. FACEBOOK&trade; is a trademark of FACEBOOK, Inc.
+        </p>
+        <p class="text-[11px] text-stone-400">
+          &copy; <span id="footer-year"></span> Georgetown Elite Dental &amp; Implant Center. All rights reserved.
+        </p>
+      </div>
+    </footer>
+
+    <!-- Mobile Sticky Bottom Quick-Action Bar (matches newbrigeviewdental) -->
+    <div class="sm:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gold-500/60 bg-white/95 backdrop-blur-xl px-4 py-2.5 shadow-[0_-6px_24px_-8px_rgba(17,17,17,0.18)]">
+      <div class="grid grid-cols-2 gap-2.5 max-w-md mx-auto">
+        <a href="tel:+17374442626"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-full border-2 border-obsidian-900/80 bg-white text-obsidian-900 font-bold text-sm">
+          <span class="material-symbols-outlined text-[18px] text-gold-700" aria-hidden="true">call</span>
+          <span>Call Clinic</span>
+        </a>
+        <button type="button" data-open-calc-modal="appointment"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-sm shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+          <span>Book Appointment</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Blurred-Backdrop Dual-Mode Popup Modal (Book Appointment Eligibility Check / Implant Cost Calculator) -->
+  <div id="calc-modal" hidden role="dialog" aria-modal="true" aria-label="Georgetown Elite Dental — Dental Implant Form"
+    class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-obsidian-950/65 backdrop-blur-md">
+    <div id="calc-modal-panel" class="w-full max-w-xl max-h-[92vh] overflow-y-auto flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-3 px-1">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-obsidian-900/90 border border-gold-500/70 text-gold-300 text-xs font-semibold shadow">
+          <span class="material-symbols-outlined text-[15px] text-gold-400" aria-hidden="true">local_offer</span>
+          <span id="calc-modal-badge-text">Free 60-Second Implant Cost Estimator</span>
+        </span>
+        <button type="button" id="calc-modal-close" aria-label="Close popup"
+          class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white hover:bg-ivory text-obsidian-900 border border-stone-300 shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="calc-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION LOGIC: REVIEWS + 17 VIDEOS + MODAL + IMPLANT CALCULATOR
+       NOTE: All dollar prices live strictly inside PRICE_CALC_ENGINE below
+       and are rendered ONLY on the final result breakdown screen.
+  ====================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------
+         1. SAFE CONFIGURATION
+      ------------------------------------------------------------------ */
+      function getCfg(id) {
+        var el = document.getElementById(id);
+        return el ? el.textContent.trim() : "";
+      }
+
+      var CLINIC = {
+        name: getCfg("cfg-clinic-name"),
+        city: getCfg("cfg-clinic-city"),
+        address: getCfg("cfg-clinic-address"),
+        addressAtx: getCfg("cfg-clinic-address-atx"),
+        mapsUrl: getCfg("cfg-clinic-maps-url"),
+        mapsAtx: getCfg("cfg-clinic-maps-atx"),
+        phone: getCfg("cfg-clinic-phone"),
+        phoneHref: getCfg("cfg-clinic-phone-href"),
+        website: getCfg("cfg-clinic-website"),
+        email: getCfg("cfg-clinic-email"),
+        calLink: getCfg("cfg-cal-link"),
+        privacyUrl: getCfg("cfg-privacy-url"),
+        termsUrl: getCfg("cfg-terms-url"),
+        formAction: getCfg("cfg-form-action")
+      };
+
+      var yearEl = document.getElementById("footer-year");
+      if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+      var termsLink = document.getElementById("footer-terms-link");
+      if (termsLink && (!CLINIC.termsUrl || CLINIC.termsUrl.indexOf("{{") !== -1)) {
+        termsLink.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          var note = document.getElementById("terms-demo-note");
+          if (note) note.classList.remove("hidden");
+        });
+      }
+
+      /* ------------------------------------------------------------------
+         2. GEORGETOWN ELITE DENTAL DATA (REVIEWS, VIDEOS, PRICING ENGINE)
+      ------------------------------------------------------------------ */
+      var SINGLE_IMPLANT_OFFER = {
+        badgeText: "Special Offer · 50% Off Implant Parts & Components*",
+        shortLabel: "50% Off Implant Parts & Components"
+      };
+
+      var heroOfferBadge = document.getElementById("hero-offer-badge");
+      if (heroOfferBadge) heroOfferBadge.textContent = SINGLE_IMPLANT_OFFER.badgeText;
+
+      var GOOGLE_REVIEW_STATS = {
+        rating: "4.9",
+        reviewCount: "1,600+",
+        sourceLabel: "Verified Website Testimonial"
+      };
+
+      ["hero-google-rating", "section-google-rating"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = GOOGLE_REVIEW_STATS.rating;
+      });
+      var heroCountEl = document.getElementById("hero-google-count");
+      var sectionCountWrap = document.getElementById("section-google-count-wrap");
+      if (GOOGLE_REVIEW_STATS.reviewCount) {
+        if (heroCountEl) heroCountEl.textContent = GOOGLE_REVIEW_STATS.reviewCount + " Reviews";
+        if (sectionCountWrap) {
+          sectionCountWrap.innerHTML =
+            'based on <strong id="section-google-count" class="font-bold text-obsidian-950">' +
+            escapeHtml(GOOGLE_REVIEW_STATS.reviewCount) +
+            "</strong> Google reviews";
+        }
+      }
+
+      // 10 verbatim patient reviews from georgetownelitedental.com/lp/dental-implants/ & /reviews/
+      var GOOGLE_REVIEWS = [
+        { label: "Couldn’t Be Happier", tag: "Single Dental Implant", color: "bg-obsidian-900 text-gold-400", initial: "C", text: "After years of struggling with a missing tooth, I finally got an implant from Dr. Abbasiyan. It looks and feels completely natural—I can smile with confidence again! I found Georgetown Elite Dental & Implant Center when searching for dental implants near me." },
+        { label: "Life-Changing Results", tag: "Lower Arch Implants", color: "bg-gold-700 text-white", initial: "L", text: "Dr. Abbasiyan restored my entire lower arch with implants. The process was smooth, and the results are incredible. I can eat, speak, and laugh without worry. I would highly recommend for dental implants in Georgetown!" },
+        { label: "Expert Care, Amazing Outcome", tag: "Dental Implants", color: "bg-slatebrand text-white", initial: "E", text: "I was nervous about dental implants, but Dr. Abbasiyan explained everything and made me feel at ease. The final result looks amazing—I wish I had done it sooner!" },
+        { label: "Dr. Abbasiyan & Team", tag: "Calming & Confident Care", color: "bg-obsidian-800 text-gold-300", initial: "G", text: "Dr. Abbasiyan is absolutely amazing! Their expertise and calming demeanor made my dental procedure so much easier than I expected. I finally feel confident about my smile, thanks to them and the fantastic team at Georgetown Elite Dental & Implant Center." },
+        { label: "Natural-Looking Results", tag: "Full Restorative Care", color: "bg-gold-600 text-obsidian-950", initial: "D", text: "I couldn’t believe how natural my dentures looked. Dr. Abbasiyan and the staff at Georgetown Elite Dental & Implant Center truly work miracles. They made me feel comfortable at every step." },
+        { label: "Perfect Fit & Finish", tag: "Full Dentures", color: "bg-obsidian-900 text-gold-300", initial: "F", text: "My full dentures fit perfectly and look fantastic. The care I received at Georgetown Elite Dental & Implant Center was top-notch from beginning to end." },
+        { label: "Patient & Thorough", tag: "Consultation to Final Fitting", color: "bg-stone-700 text-white", initial: "P", text: "From the consultation to the final fitting, Dr. Abbasiyan was patient and incredibly thorough. I’m so happy with the results!" },
+        { label: "Clear Explanations", tag: "Five Stars All the Way", color: "bg-gold-700 text-white", initial: "S", text: "Dr. Abbasiyan explained everything in simple terms and made me feel totally at ease. Five stars all the way!" },
+        { label: "Felt Right at Home", tag: "Anxiety-Free Care", color: "bg-slatebrand text-white", initial: "A", text: "I was nervous at first, but everyone at Georgetown Elite Dental & Implant Center made me feel right at home." },
+        { label: "Got My Life Back", tag: "Comfort & Confidence", color: "bg-obsidian-900 text-gold-400", initial: "M", text: "The dentures are so well-made and comfortable. I feel like I got my life back! Best experience I’ve ever had at a dentist. Dr. Abbasiyan and team deserve all the praise." }
+      ];
+
+      // 14 official YouTube patient testimonial videos from /video-testimonials/
+      // First 9 render in Quick Patient Stories swipe strip; next 5 render in Featured Case Study & Patient Testimonials
+      var VIDEO_SHORTS = [
+        { videoId: "awA_FDD_W54", title: "Ysenia’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "OBASdMZ_AHw", title: "Angelina’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "EOfd1hv3v2U", title: "Carol’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "5V-i4RrOP8I", title: "Caleb’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "T-tXRhxgg_s", title: "Fernando’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "xIQlztgz-iY", title: "Lane’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "gD0CE3SClUg", title: "George’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "j17J3194i0g", title: "Michael’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" },
+        { videoId: "VGpJRibPxoA", title: "Savannah’s Story", tag: "Patient Story", patient: "Georgetown Elite Dental" }
+      ];
+
+      var VIDEO_FULL = [
+        {
+          videoId: "MeiSqDVsAkw",
+          category: "Featured Case Study",
+          title: "Smile Transformation at Georgetown Elite Dental",
+          desc: "Watch how Dr. Saeid Abbasiyan and our in-house dental lab team help patients restore natural comfort, chewing strength, and lasting smile confidence."
+        },
+        {
+          videoId: "PByW3PCN_5Y",
+          category: "Patient Story",
+          title: "Corina’s Dental Experience",
+          desc: "Hear directly from Corina about her visit, personal care, and final smile results."
+        },
+        {
+          videoId: "5eEiFdvZEzU",
+          category: "Patient Story",
+          title: "Raymond’s Transformation",
+          desc: "Discover what treatment felt like and how natural-looking results restored confidence."
+        },
+        {
+          videoId: "e1sOPbdg5i4",
+          category: "Patient Story",
+          title: "Dillon’s Patient Journey",
+          desc: "Real patient feedback on comfort, precision planning, and the Georgetown Elite team."
+        },
+        {
+          videoId: "0yYRNf1gzBE",
+          category: "Patient Story",
+          title: "Linda’s Smile Story",
+          desc: "Watch Linda share her experience with Dr. Saeid Abbasiyan at Georgetown Elite Dental."
+        }
+      ];
+
+      // Official Pricing Engine — ONLY displayed in #result-view AFTER quiz completion
+      var ALL_ON_4_PER_ARCH = 12000;
+      var ALL_ON_6_PER_ARCH = 17000;
+
+      function formatUsd(n) {
+        return "$" + Number(n).toLocaleString("en-US");
+      }
+
+      /* ------------------------------------------------------------------
+         3. UTILITIES
+      ------------------------------------------------------------------ */
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      function isRealYoutubeId(id) {
+        return /^[A-Za-z0-9_-]{11}$/.test(String(id || "").trim());
+      }
+
+      var STAR_ICON = '<span class="material-symbols-outlined material-symbols-filled text-[17px]" aria-hidden="true">star</span>';
+      var FIVE_STARS = STAR_ICON + STAR_ICON + STAR_ICON + STAR_ICON + STAR_ICON;
+
+      /* ------------------------------------------------------------------
+         4. RENDER: 10 REVIEWS (featured 10th spanning card + Read more)
+      ------------------------------------------------------------------ */
+      function renderReviews() {
+        var grid = document.getElementById("reviews-grid");
+        if (!grid) return;
+
+        grid.innerHTML = GOOGLE_REVIEWS.map(function (r, idx) {
+          var isLast = idx === GOOGLE_REVIEWS.length - 1;
+          var spanClass = isLast ? "md:col-span-2 lg:col-span-3 lg:flex-row lg:items-center lg:gap-8" : "";
+
+          if (isLast) {
+            return (
+              '<article class="w-[84vw] max-w-[330px] shrink-0 snap-start md:w-auto md:max-w-none md:h-full rounded-xl bg-ivory border border-stone-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-3 ' + spanClass + '">' +
+              '<div class="flex flex-col gap-3 flex-1">' +
+              '<div class="flex items-center justify-between gap-3">' +
+              '<div class="flex items-center gap-3 min-w-0">' +
+              '<div class="w-10 h-10 rounded-full ' + escapeHtml(r.color) + ' font-bold text-sm flex items-center justify-center shrink-0" aria-hidden="true">' + escapeHtml(r.initial) + '</div>' +
+              '<div class="min-w-0"><h3 class="text-sm font-bold text-obsidian-950 truncate leading-tight">' + escapeHtml(r.label) + '</h3><p class="text-xs text-gold-700 font-semibold">' + escapeHtml(r.tag) + '</p></div>' +
+              '</div>' +
+              '<div class="flex items-center gap-0.5 text-star-gold shrink-0" aria-label="5 out of 5 stars">' + FIVE_STARS + '</div>' +
+              '</div>' +
+              '<p class="text-sm lg:text-base text-stone-700 leading-relaxed">&ldquo;' + escapeHtml(r.text) + '&rdquo;</p>' +
+              '</div>' +
+              '<div class="lg:shrink-0 lg:text-right pt-3 lg:pt-0 border-t lg:border-t-0 border-stone-200">' +
+              '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-gold-300 text-[11px] font-bold text-obsidian-900">' +
+              '<span class="text-success" aria-hidden="true">&#10003;</span> ' + escapeHtml(GOOGLE_REVIEW_STATS.sourceLabel) +
+              '</span></div></article>'
+            );
+          }
+
+          return (
+            '<article class="w-[84vw] max-w-[330px] shrink-0 snap-start md:w-auto md:max-w-none md:h-full rounded-xl bg-ivory border border-stone-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-3">' +
+            '<div class="flex flex-col gap-3">' +
+            '<div class="flex items-start justify-between gap-3">' +
+            '<div class="flex items-center gap-3 min-w-0">' +
+            '<div class="w-10 h-10 rounded-full ' + escapeHtml(r.color) + ' font-bold text-sm flex items-center justify-center shrink-0" aria-hidden="true">' + escapeHtml(r.initial) + '</div>' +
+            '<div class="min-w-0"><h3 class="text-sm font-bold text-obsidian-950 truncate leading-tight">' + escapeHtml(r.label) + '</h3><p class="text-xs text-gold-700 font-semibold">' + escapeHtml(r.tag) + '</p></div>' +
+            '</div>' +
+            '<div class="flex items-center gap-0.5 text-star-gold shrink-0" aria-label="5 out of 5 stars">' + FIVE_STARS + '</div>' +
+            '</div>' +
+            '<p class="text-sm text-stone-700 leading-relaxed">&ldquo;' + escapeHtml(r.text) + '&rdquo;</p>' +
+            '</div>' +
+            '<p class="pt-3 border-t border-stone-200/70 text-[11px] font-bold text-obsidian-900 flex items-center gap-1">' +
+            '<span class="text-success" aria-hidden="true">&#10003;</span> ' + escapeHtml(GOOGLE_REVIEW_STATS.sourceLabel) +
+            '</p></article>'
+          );
+        }).join("");
+      }
+
+      /* ------------------------------------------------------------------
+         5. RENDER: 17 OFFICIAL YOUTUBE VIDEOS
+      ------------------------------------------------------------------ */
+      function buildVideoCard(item, isStrip, extraClass) {
+        return (
+          '<article class="rounded-xl bg-white border border-stone-200/80 overflow-hidden shadow-sm flex flex-col ' + (extraClass || "") + '">' +
+          '<button type="button" data-yt-id="' + escapeHtml(item.videoId) + '" data-yt-title="' + escapeHtml(item.title) + '" ' +
+          'aria-label="Play ' + escapeHtml(item.title) + '" ' +
+          'class="group relative block w-full aspect-video overflow-hidden bg-obsidian-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">' +
+          '<img src="https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg" alt="' + escapeHtml(item.title) + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />' +
+          '<span class="absolute inset-0 bg-obsidian-950/25 group-hover:bg-obsidian-950/40 flex items-center justify-center transition-colors">' +
+          '<span class="' + (isStrip ? "w-12 h-12" : "w-14 h-14") + ' rounded-full bg-gold-500 group-hover:scale-105 text-obsidian-950 shadow-xl flex items-center justify-center transition-transform">' +
+          '<span class="material-symbols-outlined material-symbols-filled ' + (isStrip ? "text-[26px]" : "text-[30px]") + ' ml-0.5" aria-hidden="true">play_arrow</span>' +
+          '</span></span>' +
+          (isStrip && item.tag ? '<span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-obsidian-950/75 text-gold-300 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm">' + escapeHtml(item.tag) + '</span>' : '') +
+          '</button>' +
+          '<div class="p-4 flex flex-col gap-1 flex-1">' +
+          (item.category ? '<span class="text-[11px] font-bold uppercase tracking-wider text-gold-700">' + escapeHtml(item.category) + '</span>' : '') +
+          '<div class="flex items-center justify-between gap-2">' +
+          '<h4 class="text-sm sm:text-base font-bold text-obsidian-950 truncate">' + escapeHtml(item.title) + '</h4>' +
+          '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-gold-700 hover:text-obsidian-900 underline underline-offset-2 shrink-0">YouTube</a>' +
+          '</div>' +
+          (item.desc ? '<p class="text-xs sm:text-sm text-stone-600 leading-relaxed mt-0.5">' + escapeHtml(item.desc) + '</p>' : '<p class="text-xs text-stone-500 truncate">' + escapeHtml(item.patient) + '</p>') +
+          '</div></article>'
+        );
+      }
+
+      function attachVideoPlayHandlers(container) {
+        if (!container) return;
+        container.querySelectorAll("[data-yt-id]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var vid = btn.getAttribute("data-yt-id") || "";
+            var title = btn.getAttribute("data-yt-title") || "Patient Video Testimonial";
+            if (!isRealYoutubeId(vid)) return;
+            if (window.location.protocol === "file:") {
+              window.open("https://www.youtube.com/watch?v=" + encodeURIComponent(vid), "_blank", "noopener,noreferrer");
+              return;
+            }
+            var iframe = document.createElement("iframe");
+            iframe.referrerPolicy = "strict-origin-when-cross-origin";
+            iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+            iframe.title = title;
+            iframe.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
+            iframe.setAttribute("allowfullscreen", "");
+            var originParam = window.location.origin && window.location.origin !== "null" ? "&origin=" + encodeURIComponent(window.location.origin) : "";
+            iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&rel=0" + originParam;
+            iframe.className = "w-full h-full border-0";
+            var wrapper = document.createElement("div");
+            wrapper.className = btn.className.replace("group ", "");
+            wrapper.appendChild(iframe);
+            btn.replaceWith(wrapper);
+          });
+        });
+      }
+
+      function renderVideos() {
+        var featuredTrack = document.getElementById("videos-featured-track");
+        var videosGrid = document.getElementById("videos-grid");
+
+        if (featuredTrack) {
+          featuredTrack.innerHTML = VIDEO_SHORTS.map(function (item) {
+            return buildVideoCard(item, true, "w-[74vw] max-w-[270px] sm:w-[260px] lg:w-[275px] shrink-0 snap-start");
+          }).join("");
+          attachVideoPlayHandlers(featuredTrack);
+          var prevBtn = document.getElementById("vid-prev");
+          var nextBtn = document.getElementById("vid-next");
+          if (prevBtn) prevBtn.addEventListener("click", function () { featuredTrack.scrollBy({ left: -340, behavior: "smooth" }); });
+          if (nextBtn) nextBtn.addEventListener("click", function () { featuredTrack.scrollBy({ left: 340, behavior: "smooth" }); });
+        }
+        if (videosGrid) {
+          videosGrid.innerHTML = VIDEO_FULL.map(function (item, idx) {
+            if (idx === 0) {
+              return (
+                '<article class="md:col-span-2 rounded-2xl bg-white border border-gold-300/80 overflow-hidden shadow-gold-card grid grid-cols-1 lg:grid-cols-12">' +
+                '<div class="lg:col-span-7">' +
+                '<button type="button" data-yt-id="' + escapeHtml(item.videoId) + '" data-yt-title="' + escapeHtml(item.title) + '" aria-label="Play ' + escapeHtml(item.title) + '" class="group relative block w-full h-full aspect-video overflow-hidden bg-obsidian-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">' +
+                '<img src="https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg" alt="' + escapeHtml(item.title) + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />' +
+                '<span class="absolute inset-0 bg-obsidian-950/25 group-hover:bg-obsidian-950/40 flex items-center justify-center transition-colors">' +
+                '<span class="w-16 h-16 rounded-full bg-gold-500 group-hover:scale-105 text-obsidian-950 shadow-xl flex items-center justify-center transition-transform">' +
+                '<span class="material-symbols-outlined material-symbols-filled text-[34px] ml-0.5" aria-hidden="true">play_arrow</span>' +
+                '</span></span></button></div>' +
+                '<div class="lg:col-span-5 p-6 lg:p-8 flex flex-col justify-center gap-2.5">' +
+                '<span class="self-start px-3 py-1 rounded-full bg-gold-100 border border-gold-300 text-[11px] font-bold uppercase tracking-wider text-obsidian-900">' + escapeHtml(item.category) + '</span>' +
+                '<h4 class="text-xl lg:text-2xl font-bold text-obsidian-950 leading-tight">' + escapeHtml(item.title) + '</h4>' +
+                '<p class="text-sm sm:text-base text-stone-600 leading-relaxed">' + escapeHtml(item.desc) + '</p>' +
+                '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId) + '" target="_blank" rel="noopener noreferrer" class="self-start mt-1 inline-flex items-center gap-1 text-sm font-bold text-gold-700 hover:text-obsidian-900 underline underline-offset-4 transition-colors">Watch on YouTube <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span></a>' +
+                '</div></article>'
+              );
+            }
+            return buildVideoCard(item, false, "");
+          }).join("");
+          attachVideoPlayHandlers(videosGrid);
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         6. CALCULATOR QUESTIONS — ALIGNED WITH /lp/dental-implants/ SERVICES
+            (NO dollar amounts shown during questions; totals revealed at end!)
+      ------------------------------------------------------------------ */
+      var OTHER_SERVICE_NEW = "I have a different dental implant question.";
+      var OTHER_SERVICE_RET = "I need help with another implant request.";
+      var PRICE_ONLY_OPTION = "No, just show my calculated pricing breakdown.";
+      var APPT_SKIP_OFFER_OPTION = "Just help me book an appointment.";
+      var MAX_APPT_WORDS = 400;
+      var IMPLANT_SINGLE = "Single Tooth Implant";
+      var IMPLANT_MULTI = "Multiple Tooth Implants";
+      var IMPLANT_ALL4 = "Full-Arch — All-on-4 (Flex Plan)";
+      var IMPLANT_ALL6 = "Full-Arch — All-on-6(X) (High Plan)";
+      var IMPLANT_UNSURE = "Not sure yet — help me compare options";
+
+      var QUESTIONS = {
+        q1: {
+          title: "Have you visited Georgetown Elite Dental before?",
+          microcopy: "Helps us tailor your implant breakdown and check eligibility for our 50% Off Single Implant Parts & Components* special.",
+          answerKey: "q1",
+          options: [
+            { value: "I'm a new patient", sublabel: "First time visiting Georgetown Elite Dental & Implant Center" },
+            { value: "I'm already a patient", sublabel: "Returning patient with an existing chart" }
+          ]
+        },
+
+        /* PATH A: NEW PATIENT */
+        new_q2: {
+          title: "What brings you in for dental implants?",
+          microcopy: "Select what best describes your current smile.",
+          answerKey: "q2",
+          options: [
+            { value: "I'm missing a single tooth." },
+            { value: "I'm missing multiple teeth." },
+            { value: "I have a damaged or failing tooth." },
+            { value: "I'm wearing removable dentures and want fixed teeth." },
+            { value: "I need to replace most or all of my teeth." },
+            { value: "I want to replace existing dental implants." },
+            { value: OTHER_SERVICE_NEW, triggersSpecify: true }
+          ]
+        },
+        new_q3: {
+          title: "Which type of dental implant are you interested in?",
+          microcopy: "Based on the implant options Dr. Saeid Abbasiyan offers — not sure? Pick the last option to compare.",
+          answerKey: "q3",
+          options: [
+            { value: IMPLANT_SINGLE, sublabel: "One missing tooth + custom crown · Qualifies for 50% off parts*" },
+            { value: IMPLANT_MULTI, sublabel: "Several missing teeth — crowns or implant-supported bridge" },
+            { value: IMPLANT_ALL4, sublabel: "4 implants per arch · All-inclusive fixed zirconia bridge" },
+            { value: IMPLANT_ALL6, sublabel: "6 implants per arch · Added stability & zygomatic/pterygoid options" },
+            { value: IMPLANT_UNSURE, sublabel: "Show side-by-side comparison & pricing breakdown" }
+          ]
+        },
+        new_q4: {
+          title: "Which arch or area needs treatment?",
+          microcopy: "Single arch vs. both upper & lower arches determines your total calculated estimate.",
+          answerKey: "q4",
+          options: [
+            { value: "Upper jaw (1 arch)" },
+            { value: "Lower jaw (1 arch)" },
+            { value: "Both upper and lower jaws (2 arches)" },
+            { value: "Not sure yet" }
+          ]
+        },
+        new_q5: {
+          title: "Have you been told you have bone loss?",
+          microcopy: "Dr. Abbasiyan offers bone grafting plus advanced zygomatic, pterygoid, and lingual implants for complex cases.",
+          answerKey: "q5",
+          options: [
+            { value: "No known bone loss" },
+            { value: "Yes, I have bone loss or may need bone grafting" },
+            { value: "I was told previously I wasn't a candidate for implants" },
+            { value: "I'm not sure — need a 3D evaluation" }
+          ]
+        },
+        new_q6: {
+          title: "When are you hoping to start treatment?",
+          microcopy: "No pressure — this helps our coordinators prepare the right consultation options.",
+          answerKey: "q6",
+          options: [
+            { value: "As soon as possible" },
+            { value: "Within the next 30 days" },
+            { value: "Within 1–3 months" },
+            { value: "Within 3–6 months" },
+            { value: "Just exploring my options" }
+          ]
+        },
+        new_q7: {
+          title: "Claim Your 50% Off Single Implant Parts & Components Offer?*",
+          badge: SINGLE_IMPLANT_OFFER.shortLabel,
+          microcopy: "Our Single Implant Special takes 50% off all implant parts & components (single implants only). Interested in full-arch instead? Book a consultation to review your all-inclusive breakdown with zero hidden fees.",
+          answerKey: "q7",
+          options: [
+            { value: "Yes! Check my 50% Off offer & schedule a consult.", sublabel: "Unlock pricing breakdown + have our team contact you" },
+            { value: PRICE_ONLY_OPTION, sublabel: "Just show my estimated total & itemized breakdown" }
+          ]
+        },
+
+        /* PATH B: RETURNING PATIENT */
+        ret_q2: {
+          title: "How can we help with your implant care today?",
+          microcopy: "We will tailor your pricing breakdown and next steps for your existing chart.",
+          answerKey: "q2",
+          options: [
+            { value: "I want to discuss new dental implants." },
+            { value: "I want to continue my implant treatment." },
+            { value: "I need an implant follow-up appointment." },
+            { value: "I have a concern about previous treatment." },
+            { value: OTHER_SERVICE_RET, triggersSpecify: true }
+          ]
+        },
+        ret_q3_implants: {
+          title: "Which implant option would you like to discuss?",
+          microcopy: "Choose the treatment you want pricing and next steps for.",
+          answerKey: "q3",
+          options: [
+            { value: IMPLANT_SINGLE, sublabel: "Qualifies for 50% off single implant parts & components*" },
+            { value: IMPLANT_MULTI },
+            { value: IMPLANT_ALL4 },
+            { value: IMPLANT_ALL6 }
+          ]
+        },
+        ret_q3_continuing: {
+          title: "What would you like to do next?",
+          microcopy: "Tell us what is most helpful so we can prepare your chart.",
+          answerKey: "q3",
+          options: [
+            { value: "Schedule my next treatment session." },
+            { value: "Discuss my healing or progress." },
+            { value: "Get an update on my treatment plan." },
+            { value: "Something else." }
+          ]
+        },
+        ret_q3_followup: {
+          title: "What is your follow-up regarding?",
+          microcopy: "Sharing the focus helps us book you with the right provider.",
+          answerKey: "q3",
+          options: [
+            { value: "All-on-4 / All-on-6(X) full-arch implant" },
+            { value: "Single or multiple dental implants" },
+            { value: "Provisional / final zirconia bridge" },
+            { value: "Something else" }
+          ]
+        },
+        appt_details: {
+          title: "How can we help you? (Optional)",
+          microcopy: "Share any details, symptoms, or questions so Dr. Abbasiyan's team can be prepared for your appointment.",
+          type: "textarea_words",
+          answerKey: "apptDetails",
+          placeholder: "Example: missing a lower molar, loose denture, anxious about sedation, preferred days of the week, or any questions you'd like us to cover..."
+        },
+        ret_q3_concern: {
+          title: "Share your concern & preferred callback time",
+          microcopy: "For urgent implant concerns, please call us directly — or leave a note and preferred callback window.",
+          type: "concern_with_time",
+          answerKey: "concernText",
+          placeholder: "Example: loose temporary bridge, soreness around an implant site, or aftercare question..."
+        }
+      };
+
+      /* ------------------------------------------------------------------
+         7. STATE MACHINE & DOM REFS
+      ------------------------------------------------------------------ */
+      var state = {
+        mode: "calculator",
+        screen: "question",
+        stepId: "q1",
+        history: [],
+        patientType: null,
+        isSubmitting: false,
+        answers: {
+          q1: "", q2: "", otherSpecify: "", q3: "",
+          concernText: "", apptDetails: "", callbackTime: "",
+          q4: "", q5: "", q6: "", q7: "",
+          offerPath: "", contactFormType: "",
+          fullName: "", phone: "", email: "",
+          locationPref: "Georgetown Office (1512 Leander Rd)",
+          insurance: "", contactPref: "", consent: false
+        }
+      };
+
+      var dom = {
+        card: document.getElementById("consultation-card"),
+        stepCounter: document.getElementById("step-counter"),
+        stepHint: document.getElementById("step-hint"),
+        progressTrack: document.getElementById("progress-track"),
+        progressBar: document.getElementById("progress-bar"),
+        announcer: document.getElementById("sr-announcer"),
+        questionView: document.getElementById("question-view"),
+        contactView: document.getElementById("contact-view"),
+        resultView: document.getElementById("result-view"),
+        leadForm: document.getElementById("lead-form"),
+        contactBadge: document.getElementById("contact-badge"),
+        contactBadgeText: document.getElementById("contact-badge-text"),
+        contactHeadline: document.getElementById("contact-headline"),
+        contactSubhead: document.getElementById("contact-subhead"),
+        contactBackBtn: document.getElementById("contact-back-btn"),
+        contactSubmitBtn: document.getElementById("contact-submit-btn"),
+        inputFullName: document.getElementById("input-fullname"),
+        inputPhone: document.getElementById("input-phone"),
+        inputEmail: document.getElementById("input-email"),
+        inputLocation: document.getElementById("input-location"),
+        inputInsurance: document.getElementById("input-insurance"),
+        inputConsent: document.getElementById("input-consent"),
+        errFullName: document.getElementById("err-fullname"),
+        errPhone: document.getElementById("err-phone"),
+        errEmail: document.getElementById("err-email"),
+        errContactPref: document.getElementById("err-contact-pref"),
+        errConsent: document.getElementById("err-consent")
+      };
+
+      function announce(msg) {
+        if (!dom.announcer) return;
+        dom.announcer.textContent = "";
+        window.setTimeout(function () { dom.announcer.textContent = msg; }, 30);
+      }
+
+      var isModalOpen = false;
+      var lastModalTrigger = null;
+
+      function scrollToCalculatorTop() {
+        if (isModalOpen) {
+          var modalPanel = document.getElementById("calc-modal-panel");
+          if (modalPanel) modalPanel.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        if (!dom.card) return;
+        var rect = dom.card.getBoundingClientRect();
+        if (rect.top < 72 || rect.top > 240) {
+          window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - 92), behavior: "smooth" });
+        }
+      }
+
+      function extractUsDigits(raw) {
+        var digits = String(raw || "").replace(/\D/g, "");
+        if (digits.length >= 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+        return digits.slice(0, 10);
+      }
+
+      function formatUsPhone(raw) {
+        var d = extractUsDigits(raw);
+        if (!d.length) return "";
+        if (d.length <= 3) return "(" + d;
+        if (d.length <= 6) return "(" + d.slice(0, 3) + ") " + d.slice(3);
+        return "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6);
+      }
+
+      function isValidPhone(raw) { return extractUsDigits(raw).length === 10; }
+      function formatUsPhoneE164Display(raw) { return "+1 " + formatUsPhone(raw); }
+      function isValidEmail(raw) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(raw || "").trim()); }
+
+      function countWords(str) {
+        var cleaned = String(str || "").trim();
+        if (!cleaned) return 0;
+        return cleaned.split(/\s+/).length;
+      }
+
+      function getStepMeta() {
+        var isAppt = state.mode === "appointment";
+        if (state.screen === "result") {
+          return { label: "Complete", hint: isAppt ? "Ready to book" : "Breakdown ready", pct: 100 };
+        }
+        var newTotal = isAppt ? 9 : 8;
+        var retTotal = isAppt ? (state.answers.q2 === "I have a concern about previous treatment." ? 4 : 5) : 4;
+        var step = 1;
+        var total = state.patientType === "returning" ? retTotal : newTotal;
+        if (state.screen === "contact") {
+          if (state.answers.contactFormType === "general") { step = 3; total = 3; }
+          else if (state.patientType === "returning") { step = retTotal; total = retTotal; }
+          else { step = newTotal; total = newTotal; }
+        } else {
+          switch (state.stepId) {
+            case "q1": step = 1; total = state.patientType === "returning" ? retTotal : newTotal; break;
+            case "new_q2": step = 2; total = state.answers.q2 === OTHER_SERVICE_NEW ? 3 : newTotal; break;
+            case "new_q3": step = 3; total = newTotal; break;
+            case "new_q4": step = 4; total = newTotal; break;
+            case "new_q5": step = 5; total = newTotal; break;
+            case "new_q6": step = 6; total = newTotal; break;
+            case "appt_details":
+              if (state.patientType === "returning") { step = 4; total = 5; }
+              else { step = 7; total = 9; }
+              break;
+            case "new_q7": step = isAppt ? 8 : 7; total = newTotal; break;
+            case "ret_q2": step = 2; total = state.answers.q2 === OTHER_SERVICE_RET ? 3 : retTotal; break;
+            case "ret_q3_implants":
+            case "ret_q3_continuing":
+            case "ret_q3_followup":
+            case "ret_q3_concern": step = 3; total = retTotal; break;
+          }
+        }
+        var pct = Math.min(100, Math.max(12, Math.round((step / total) * 100)));
+        var hint = state.screen === "contact"
+          ? "Final step"
+          : (step === 1
+              ? (isAppt ? "Eligibility check · ~60s" : "Personalized estimate · ~60s")
+              : (isAppt ? "Preparing your visit" : "Building your breakdown"));
+        return { label: "Step " + step + " of " + total, hint: hint, pct: pct };
+      }
+
+      function updateProgressUI() {
+        var meta = getStepMeta();
+        dom.stepCounter.textContent = meta.label;
+        dom.stepHint.textContent = meta.hint;
+        dom.progressBar.style.width = meta.pct + "%";
+        dom.progressTrack.setAttribute("aria-valuenow", String(meta.pct));
+        dom.progressTrack.setAttribute(
+          "aria-label",
+          state.mode === "appointment" ? "Appointment eligibility check progress" : "Implant calculator progress"
+        );
+      }
+
+      function resetDownstreamFromQ1() {
+        state.answers.q2 = ""; state.answers.otherSpecify = ""; state.answers.q3 = "";
+        state.answers.concernText = ""; state.answers.apptDetails = ""; state.answers.callbackTime = "";
+        state.answers.q4 = ""; state.answers.q5 = ""; state.answers.q6 = "";
+        state.answers.q7 = ""; state.answers.offerPath = ""; state.answers.contactFormType = "";
+      }
+
+      function resetDownstreamFromQ2() {
+        state.answers.q3 = ""; state.answers.concernText = ""; state.answers.apptDetails = ""; state.answers.callbackTime = "";
+        state.answers.q4 = ""; state.answers.q5 = ""; state.answers.q6 = "";
+        state.answers.q7 = ""; state.answers.offerPath = ""; state.answers.contactFormType = "";
+      }
+
+      function renderQuestion(shouldFocus) {
+        var q = QUESTIONS[state.stepId];
+        if (!q) return;
+
+        var isAppt = state.mode === "appointment";
+        var isFullArch = state.answers.q3 === IMPLANT_ALL4 || state.answers.q3 === IMPLANT_ALL6;
+
+        // Adapt copy cleanly by mode (zero pricing/breakdown wording in appointment mode)
+        var titleText = q.title;
+        var microText = q.microcopy;
+        var badgeText = q.badge || "";
+        var optionsList = q.options;
+
+        if (isAppt) {
+          if (state.stepId === "q1") {
+            microText = "Helps us check your eligibility for our 50% Off Implant Parts & Components* offer and prepare our team for your visit.";
+          } else if (state.stepId === "new_q3") {
+            optionsList = q.options.map(function (opt) {
+              if (opt.value === IMPLANT_UNSURE) {
+                return { value: opt.value, sublabel: "Our team will compare the best options at your consultation" };
+              }
+              return opt;
+            });
+          } else if (state.stepId === "new_q4") {
+            microText = "Helps Dr. Abbasiyan's team prepare the right evaluation for your appointment.";
+          } else if (state.stepId === "ret_q2") {
+            microText = "We will tailor your appointment preparation for your existing chart.";
+          } else if (state.stepId === "ret_q3_implants") {
+            microText = "Choose the implant option you would like to discuss at your visit.";
+            optionsList = q.options.map(function (opt) {
+              if (opt.value === IMPLANT_SINGLE) {
+                return { value: opt.value, sublabel: "Check eligibility for 50% off implant parts & components*" };
+              }
+              return opt;
+            });
+          } else if (state.stepId === "new_q7") {
+            if (isFullArch) {
+              badgeText = "Full-Arch Implant Consultation";
+              titleText = "Would you like to book your consultation to review full-arch options?";
+              microText = "50% off implant parts & components applies to single implants only. We'll go over your full-arch plan, sedation options, and next steps during your visit with Dr. Saeid Abbasiyan.*";
+              optionsList = [
+                { value: "Yes, help me book my full-arch consultation.", sublabel: "Confirm details & continue to Book Now" },
+                { value: APPT_SKIP_OFFER_OPTION, sublabel: "Continue directly to booking confirmation" }
+              ];
+            } else {
+              badgeText = "50% Off Implant Parts & Components*";
+              titleText = "Help us check eligibility for our 50% Off Implant Parts & Components* offer";
+              microText = "Answer one quick choice below so our team can review your eligibility and prepare for your appointment. Final eligibility is confirmed at your consultation.";
+              optionsList = [
+                { value: "Yes, check my 50% Off eligibility & help me book.", sublabel: "Confirm details & continue to Book Now" },
+                { value: APPT_SKIP_OFFER_OPTION, sublabel: "Skip the offer check and continue to booking" }
+              ];
+            }
+          }
+        } else if (state.stepId === "new_q7" && isFullArch) {
+          badgeText = "All-Inclusive Full-Arch Quote · No Hidden Fees";
+          titleText = "Would you like to unlock your calculated full-arch breakdown & book a consultation?";
+          microText = "50% off parts & components applies to single implants only. For full-arch plans, Dr. Abbasiyan includes extractions, bone grafting, IV sedation, temporary bridges, final zirconia bridge, night guard, and a 5-year warranty.*";
+          optionsList = [
+            { value: "Yes! Unlock my breakdown & request a consultation.", sublabel: "See your exact per-arch total + have our team reach out" },
+            { value: PRICE_ONLY_OPTION, sublabel: "Just show my calculated total & itemized breakdown" }
+          ];
+        }
+
+        state.screen = "question";
+        dom.contactView.classList.add("hidden");
+        dom.resultView.classList.add("hidden");
+        dom.questionView.classList.remove("hidden");
+        updateProgressUI();
+
+        var selectedValue = state.answers[q.answerKey] || "";
+        var showBack = state.history.length > 0;
+        var html = '<div class="step-enter">';
+
+        if (badgeText) {
+          html +=
+            '<div class="mb-3"><span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-gold-100 text-obsidian-900 border border-gold-400">' +
+            '<span aria-hidden="true">&#10024;</span> ' + escapeHtml(badgeText) +
+            '</span></div>';
+        }
+
+        html +=
+          '<h3 id="q-heading" tabindex="-1" class="text-xl sm:text-[22px] font-bold text-obsidian-950 leading-snug focus:outline-none">' +
+          escapeHtml(titleText) +
+          '</h3><p class="mt-1.5 text-sm text-stone-600 leading-relaxed">' +
+          escapeHtml(microText) + '</p>';
+
+        if (q.type === "concern_with_time") {
+          var timeOptions = [
+            "Morning (9:00 AM – 12:00 PM)",
+            "Midday (12:00 PM – 2:00 PM)",
+            "Afternoon (2:00 PM – 5:00 PM)",
+            "Monday Evening (5:00 PM – 7:00 PM)",
+            "Anytime during business hours"
+          ];
+          html +=
+            '<div class="mt-4 rounded-xl bg-gold-50 border border-gold-300 px-4 py-3 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
+            '<div class="text-xs sm:text-sm text-obsidian-900 leading-snug"><strong>Urgent concern?</strong> Please call our office directly.</div>' +
+            '<a href="tel:' + escapeHtml(CLINIC.phoneHref) + '" class="inline-flex items-center justify-center min-h-[42px] px-4 rounded-full bg-obsidian-900 hover:bg-obsidian-800 text-gold-300 text-xs font-bold shrink-0">Call ' + escapeHtml(CLINIC.phone) + '</a></div>' +
+            '<div class="mt-4"><label for="q-textarea" class="block text-sm font-bold text-obsidian-900 mb-1.5">Briefly describe your concern <span class="text-rose-600" aria-hidden="true">*</span></label>' +
+            '<textarea id="q-textarea" rows="3" maxlength="1000" placeholder="' + escapeHtml(q.placeholder || "") + '" ' +
+            'class="w-full p-3.5 rounded-xl border-2 border-stone-200 bg-white text-base text-obsidian-900 placeholder:text-stone-400 resize-y min-h-[96px] focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20">' +
+            escapeHtml(state.answers.concernText) + '</textarea></div>' +
+            '<div class="mt-4"><label for="q-callback-time" class="block text-sm font-bold text-obsidian-900 mb-1.5">Preferred callback time <span class="text-rose-600" aria-hidden="true">*</span></label>' +
+            '<select id="q-callback-time" class="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-stone-200 bg-white text-base text-obsidian-900 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20">' +
+            '<option value="">Select a preferred time...</option>' +
+            timeOptions.map(function (t) {
+              return '<option value="' + escapeHtml(t) + '"' + (state.answers.callbackTime === t ? " selected" : "") + '>' + escapeHtml(t) + '</option>';
+            }).join("") +
+            '</select></div>';
+        } else if (q.type === "textarea_words") {
+          var currentWords = countWords(state.answers.apptDetails);
+          var overLimit = currentWords > MAX_APPT_WORDS;
+          html +=
+            '<div class="mt-4">' +
+            '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+            '<label for="q-appt-details" class="block text-sm font-bold text-obsidian-900">Tell us how we can prepare <span class="text-xs font-medium text-stone-500">(optional)</span></label>' +
+            '<span id="q-word-count" aria-live="polite" class="text-xs font-semibold tabular-nums ' + (overLimit ? "text-rose-600" : "text-stone-500") + '">' +
+            currentWords + ' / ' + MAX_APPT_WORDS + ' words</span></div>' +
+            '<textarea id="q-appt-details" rows="5" placeholder="' + escapeHtml(q.placeholder || "") + '" ' +
+            'aria-describedby="q-word-count q-privacy-note" ' +
+            'class="w-full p-3.5 rounded-xl border-2 ' + (overLimit ? "border-rose-500" : "border-stone-200") + ' bg-white text-base text-obsidian-900 placeholder:text-stone-400 resize-y min-h-[132px] focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20">' +
+            escapeHtml(state.answers.apptDetails) + '</textarea>' +
+            '<p id="q-privacy-note" class="mt-2 text-[11.5px] text-stone-500 leading-snug">For your privacy, please do not include Social Security numbers, insurance member IDs, or full medical records. You can skip this step if you prefer.</p>' +
+            '</div>';
+        } else {
+          html += '<fieldset class="mt-5" aria-describedby="q-error"><legend class="sr-only">' + escapeHtml(titleText) + '</legend><div class="space-y-2.5">';
+          optionsList.forEach(function (opt, idx) {
+            var isSelected = selectedValue === opt.value;
+            var optId = "opt-" + state.stepId + "-" + idx;
+            var cardBorder = isSelected
+              ? "border-gold-500 bg-gold-50 text-obsidian-950 shadow-sm"
+              : "border-stone-200 bg-ivory/65 text-obsidian-900 hover:border-gold-400 hover:bg-gold-50/40";
+            var circleStyle = isSelected
+              ? "border-obsidian-900 bg-obsidian-900 text-gold-400"
+              : "border-stone-400 bg-white text-transparent";
+
+            html +=
+              '<label for="' + optId + '" data-option-card class="flex items-center gap-3 min-h-[54px] w-full px-4 py-3 rounded-xl border-2 cursor-pointer transition-all select-none ' + cardBorder + ' has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold-500">' +
+              '<input type="radio" id="' + optId + '" name="current_q" value="' + escapeHtml(opt.value) + '" ' + (isSelected ? "checked " : "") + 'class="sr-only" />' +
+              '<span data-check-indicator aria-hidden="true" class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ' + circleStyle + '">' +
+              '<span class="material-symbols-outlined text-[14px] font-bold">check</span></span>' +
+              '<span class="flex-1 min-w-0">' +
+              '<span class="block text-[15px] font-bold leading-snug">' + escapeHtml(opt.value) + '</span>' +
+              (opt.sublabel ? '<span class="block mt-0.5 text-[12.5px] text-stone-500 leading-snug">' + escapeHtml(opt.sublabel) + '</span>' : '') +
+              '</span>' +
+              '<span class="material-symbols-outlined text-[18px] text-gold-700/60 shrink-0" aria-hidden="true">arrow_forward</span></label>';
+
+            if (opt.triggersSpecify) {
+              html +=
+                '<div id="specify-wrap" class="' + (isSelected ? "" : "hidden ") + 'pt-1 pl-1">' +
+                '<label for="input-specify" class="block text-sm font-bold text-obsidian-900 mb-1">Please specify <span class="text-rose-600" aria-hidden="true">*</span></label>' +
+                '<input type="text" id="input-specify" maxlength="300" value="' + escapeHtml(state.answers.otherSpecify) + '" ' +
+                'placeholder="e.g., bone loss / zygomatic implants, snap-in vs fixed..." ' +
+                'class="w-full min-h-[48px] px-4 rounded-xl border-2 border-gold-500 bg-white text-base text-obsidian-900 placeholder:text-stone-400 focus:ring-2 focus:ring-gold-500/20" /></div>';
+            }
+          });
+          html += '</div></fieldset>';
+        }
+
+        html += '<p id="q-error" role="alert" class="hidden mt-3 text-xs sm:text-sm font-bold text-rose-600"></p>';
+        html +=
+          '<div class="mt-6 flex flex-col-reverse sm:flex-row sm:items-center gap-2.5">' +
+          (showBack
+            ? '<button type="button" id="q-back-btn" class="min-h-[48px] px-5 rounded-full border border-stone-300 bg-white text-sm font-bold text-obsidian-900 hover:bg-ivory transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">&larr; Back</button>'
+            : '') +
+          '<button type="button" id="q-continue-btn" class="flex-1 min-h-[50px] px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-base tracking-wide shadow-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600 focus-visible:ring-offset-2">Continue &rarr;</button></div></div>';
+
+        dom.questionView.innerHTML = html;
+        bindQuestionEvents(q);
+        updateProgressUI();
+
+        if (shouldFocus) {
+          var heading = document.getElementById("q-heading");
+          if (heading) heading.focus({ preventScroll: true });
+          scrollToCalculatorTop();
+          announce(getStepMeta().label + ": " + titleText);
+        }
+      }
+
+      function showQuestionError(msg) {
+        var err = document.getElementById("q-error");
+        if (!err) return;
+        err.textContent = msg;
+        err.classList.remove("hidden");
+        announce(msg);
+      }
+
+      function clearQuestionError() {
+        var err = document.getElementById("q-error");
+        if (!err) return;
+        err.textContent = "";
+        err.classList.add("hidden");
+      }
+
+      function refreshCardSelectionStyles(selectedVal) {
+        dom.questionView.querySelectorAll("[data-option-card]").forEach(function (card) {
+          var radio = card.querySelector('input[type="radio"]');
+          var indicator = card.querySelector("[data-check-indicator]");
+          var active = radio && radio.value === selectedVal;
+
+          card.classList.toggle("border-gold-500", active);
+          card.classList.toggle("bg-gold-50", active);
+          card.classList.toggle("text-obsidian-950", active);
+          card.classList.toggle("shadow-sm", active);
+          card.classList.toggle("border-stone-200", !active);
+          card.classList.toggle("bg-ivory/65", !active);
+          card.classList.toggle("text-obsidian-900", !active);
+
+          if (indicator) {
+            indicator.classList.toggle("border-obsidian-900", active);
+            indicator.classList.toggle("bg-obsidian-900", active);
+            indicator.classList.toggle("text-gold-400", active);
+            indicator.classList.toggle("border-stone-400", !active);
+            indicator.classList.toggle("bg-white", !active);
+            indicator.classList.toggle("text-transparent", !active);
+          }
+        });
+      }
+
+      function bindQuestionEvents(q) {
+        var radios = dom.questionView.querySelectorAll('input[name="current_q"]');
+        var specifyWrap = document.getElementById("specify-wrap");
+        var specifyInput = document.getElementById("input-specify");
+        var textarea = document.getElementById("q-textarea");
+        var apptTextarea = document.getElementById("q-appt-details");
+        var wordCountEl = document.getElementById("q-word-count");
+        var callbackSelect = document.getElementById("q-callback-time");
+        var continueBtn = document.getElementById("q-continue-btn");
+        var backBtn = document.getElementById("q-back-btn");
+
+        radios.forEach(function (radio) {
+          radio.addEventListener("change", function () {
+            clearQuestionError();
+            var val = radio.value;
+            if (state.stepId === "q1") {
+              var newType = val === "I'm a new patient" ? "new" : "returning";
+              if (state.patientType !== newType) resetDownstreamFromQ1();
+              state.patientType = newType;
+            } else if (state.stepId === "new_q2" || state.stepId === "ret_q2") {
+              if (state.answers.q2 !== val) resetDownstreamFromQ2();
+            }
+            state.answers[q.answerKey] = val;
+            refreshCardSelectionStyles(val);
+            if (specifyWrap) {
+              var isOther = val === OTHER_SERVICE_NEW || val === OTHER_SERVICE_RET;
+              specifyWrap.classList.toggle("hidden", !isOther);
+              if (isOther && specifyInput) window.setTimeout(function () { specifyInput.focus(); }, 60);
+              else { state.answers.otherSpecify = ""; if (specifyInput) specifyInput.value = ""; }
+            }
+            updateProgressUI();
+          });
+        });
+
+        if (specifyInput) {
+          specifyInput.addEventListener("input", function () { state.answers.otherSpecify = specifyInput.value; clearQuestionError(); });
+          specifyInput.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); handleContinue(q); } });
+        }
+        if (textarea) {
+          textarea.addEventListener("input", function () { state.answers.concernText = textarea.value; state.answers.q3 = textarea.value.trim(); clearQuestionError(); });
+        }
+        if (apptTextarea) {
+          apptTextarea.addEventListener("input", function () {
+            state.answers.apptDetails = apptTextarea.value;
+            var wc = countWords(apptTextarea.value);
+            var over = wc > MAX_APPT_WORDS;
+            if (wordCountEl) {
+              wordCountEl.textContent = wc + " / " + MAX_APPT_WORDS + " words";
+              wordCountEl.classList.toggle("text-rose-600", over);
+              wordCountEl.classList.toggle("text-stone-500", !over);
+            }
+            apptTextarea.classList.toggle("border-rose-500", over);
+            apptTextarea.classList.toggle("border-stone-200", !over);
+            if (!over) clearQuestionError();
+          });
+        }
+        if (callbackSelect) {
+          callbackSelect.addEventListener("change", function () { state.answers.callbackTime = callbackSelect.value; clearQuestionError(); });
+        }
+        if (continueBtn) continueBtn.addEventListener("click", function () { handleContinue(q); });
+        if (backBtn) backBtn.addEventListener("click", handleBack);
+      }
+
+      function handleContinue(q) {
+        if (q.type === "concern_with_time") {
+          var textVal = (state.answers.concernText || "").trim();
+          var timeVal = (state.answers.callbackTime || "").trim();
+          if (textVal.length < 3) { showQuestionError("Please share a brief note about your concern."); var ta = document.getElementById("q-textarea"); if (ta) ta.focus(); return; }
+          if (!timeVal) { showQuestionError("Please select your preferred callback time."); var sel = document.getElementById("q-callback-time"); if (sel) sel.focus(); return; }
+          state.answers.concernText = textVal;
+          state.answers.callbackTime = timeVal;
+          state.answers.q3 = "Concern: " + textVal + " (Preferred call time: " + timeVal + ")";
+        } else if (q.type === "textarea_words") {
+          var detailsVal = (state.answers.apptDetails || "").trim();
+          var wc = countWords(detailsVal);
+          if (wc > MAX_APPT_WORDS) {
+            showQuestionError("Please keep your note to " + MAX_APPT_WORDS + " words or fewer (currently " + wc + " words).");
+            var dt = document.getElementById("q-appt-details");
+            if (dt) dt.focus();
+            return;
+          }
+          state.answers.apptDetails = detailsVal;
+        } else {
+          var ans = state.answers[q.answerKey];
+          if (!ans) { showQuestionError("Please select an option to continue."); return; }
+          if (ans === OTHER_SERVICE_NEW || ans === OTHER_SERVICE_RET) {
+            var spec = (state.answers.otherSpecify || "").trim();
+            if (!spec) { showQuestionError("Please specify your dental implant question."); var sp = document.getElementById("input-specify"); if (sp) sp.focus(); return; }
+            state.answers.otherSpecify = spec;
+          }
+        }
+        var next = getNextDestination(state.stepId);
+        state.history.push(state.stepId);
+        if (next.type === "contact") {
+          state.answers.contactFormType = next.formType;
+          state.answers.offerPath = next.offerLabel;
+          renderContactForm(next.formType);
+        } else {
+          state.stepId = next.stepId;
+          renderQuestion(true);
+        }
+      }
+
+      function getNextDestination(currentId) {
+        var isAppt = state.mode === "appointment";
+        switch (currentId) {
+          case "q1": return { type: "question", stepId: state.patientType === "returning" ? "ret_q2" : "new_q2" };
+          case "new_q2":
+            return state.answers.q2 === OTHER_SERVICE_NEW
+              ? {
+                  type: "contact",
+                  formType: "general",
+                  offerLabel: isAppt
+                    ? "Book Appointment — General Implant Question (New Patient)"
+                    : "General Implant Question (New Patient)"
+                }
+              : { type: "question", stepId: "new_q3" };
+          case "new_q3": return { type: "question", stepId: "new_q4" };
+          case "new_q4": return { type: "question", stepId: "new_q5" };
+          case "new_q5": return { type: "question", stepId: "new_q6" };
+          case "new_q6": return { type: "question", stepId: isAppt ? "appt_details" : "new_q7" };
+          case "appt_details":
+            if (state.patientType === "returning") {
+              return { type: "contact", formType: "B", offerLabel: "Book Appointment — Returning Patient Prep Note" };
+            }
+            return { type: "question", stepId: "new_q7" };
+          case "new_q7":
+            var isFullArch = state.answers.q3 === IMPLANT_ALL4 || state.answers.q3 === IMPLANT_ALL6;
+            if (isAppt) {
+              if (state.answers.q7 !== APPT_SKIP_OFFER_OPTION) {
+                return {
+                  type: "contact",
+                  formType: "A",
+                  offerLabel: isFullArch
+                    ? "Book Appointment — Full-Arch Consultation"
+                    : "Book Appointment — 50% Off Eligibility Check"
+                };
+              }
+              return { type: "contact", formType: "B", offerLabel: "Book Appointment — Request" };
+            }
+            if (state.answers.q7 !== PRICE_ONLY_OPTION) {
+              return {
+                type: "contact",
+                formType: "A",
+                offerLabel: isFullArch
+                  ? "All-Inclusive Full-Arch Consultation + Breakdown (Form A)"
+                  : "50% Off Single Implant Parts + Pricing Breakdown (Form A)"
+              };
+            }
+            return { type: "contact", formType: "B", offerLabel: "Pricing Breakdown Only (New Patient - Form B)" };
+          case "ret_q2":
+            switch (state.answers.q2) {
+              case "I want to discuss new dental implants.": return { type: "question", stepId: "ret_q3_implants" };
+              case "I want to continue my implant treatment.": return { type: "question", stepId: "ret_q3_continuing" };
+              case "I need an implant follow-up appointment.": return { type: "question", stepId: "ret_q3_followup" };
+              case "I have a concern about previous treatment.": return { type: "question", stepId: "ret_q3_concern" };
+              default:
+                return {
+                  type: "contact",
+                  formType: "general",
+                  offerLabel: isAppt
+                    ? "Book Appointment — General Implant Request (Returning Patient)"
+                    : "General Implant Request (Returning Patient)"
+                };
+            }
+          case "ret_q3_implants":
+          case "ret_q3_continuing":
+          case "ret_q3_followup":
+            if (isAppt) {
+              return { type: "question", stepId: "appt_details" };
+            }
+            return { type: "contact", formType: "B", offerLabel: "Pricing Breakdown / Scheduling (Returning Patient - Form B)" };
+          case "ret_q3_concern":
+            return { type: "contact", formType: "B", offerLabel: "Returning Patient Concern + Callback Request" };
+          default: return { type: "question", stepId: "q1" };
+        }
+      }
+
+      function handleBack() {
+        if (!state.history.length) return;
+        state.stepId = state.history.pop();
+        renderQuestion(true);
+      }
+
+      function renderContactForm(formType) {
+        state.screen = "contact";
+        dom.questionView.classList.add("hidden");
+        dom.resultView.classList.add("hidden");
+        dom.contactView.classList.remove("hidden");
+        clearAllContactErrors();
+
+        var isAppt = state.mode === "appointment";
+        var isFullArch = state.answers.q3 === IMPLANT_ALL4 || state.answers.q3 === IMPLANT_ALL6;
+        if (isAppt) {
+          if (formType === "A") {
+            dom.contactBadge.classList.remove("hidden");
+            dom.contactBadgeText.innerHTML = isFullArch
+              ? '<span aria-hidden="true">&#10003;</span> Full-Arch Implant Consultation Request'
+              : '<span aria-hidden="true">&#10003;</span> 50% Off Implant Parts &amp; Components* &middot; Eligibility Check';
+            dom.contactHeadline.textContent = "Confirm your details to book your appointment";
+            dom.contactSubhead.textContent = isFullArch
+              ? "Enter your details below so Dr. Abbasiyan's team can prepare for your consultation and help you schedule."
+              : "Enter your details below so our team can review your 50% off eligibility and be ready for your visit.";
+            dom.contactSubmitBtn.textContent = "CONTINUE TO BOOK APPOINTMENT";
+          } else if (formType === "B" && state.patientType === "returning" && state.answers.concernText) {
+            dom.contactBadge.classList.add("hidden");
+            dom.contactHeadline.textContent = "Where should we reach you?";
+            dom.contactSubhead.textContent = "Our team will call during your preferred window (" + state.answers.callbackTime + ").";
+            dom.contactSubmitBtn.textContent = "REQUEST CALLBACK & VIEW SUMMARY";
+          } else if (formType === "B") {
+            dom.contactBadge.classList.add("hidden");
+            dom.contactHeadline.textContent = "Confirm your details to book your appointment";
+            dom.contactSubhead.textContent = "Enter your details below so our team can prepare for your appointment and get you scheduled.";
+            dom.contactSubmitBtn.textContent = "CONTINUE TO BOOK APPOINTMENT";
+          } else {
+            dom.contactBadge.classList.add("hidden");
+            dom.contactHeadline.textContent = "Connect with Dr. Abbasiyan's implant team";
+            dom.contactSubhead.textContent = "Leave your details below and our coordinators will follow up on your dental implant question.";
+            dom.contactSubmitBtn.textContent = "SEND MY APPOINTMENT REQUEST";
+          }
+        } else if (formType === "A") {
+          dom.contactBadge.classList.remove("hidden");
+          dom.contactBadgeText.innerHTML = isFullArch
+            ? '<span aria-hidden="true">&#10003;</span> All-Inclusive Full-Arch Consultation Selected'
+            : '<span aria-hidden="true">&#10003;</span> 50% Off Single Implant Parts &amp; Components Selected*';
+          dom.contactHeadline.textContent = isFullArch
+            ? "Unlock your full-arch total & book your consultation"
+            : "Unlock your breakdown & claim 50% off parts*";
+          dom.contactSubhead.textContent = isFullArch
+            ? "Enter your details below to view your personalized All-on-X total and itemized inclusions. Our team will reach out to schedule."
+            : "Enter your details below to reveal your personalized implant breakdown. Our team will follow up to confirm 50% off single implant parts & components eligibility.";
+          dom.contactSubmitBtn.textContent = isFullArch ? "REVEAL MY TOTAL & BREAKDOWN" : "CLAIM 50% OFF & VIEW BREAKDOWN";
+        } else if (formType === "B" && state.patientType === "returning" && state.answers.concernText) {
+          dom.contactBadge.classList.add("hidden");
+          dom.contactHeadline.textContent = "Where should we reach you?";
+          dom.contactSubhead.textContent = "Our team will call during your preferred window (" + state.answers.callbackTime + ").";
+          dom.contactSubmitBtn.textContent = "REQUEST CALLBACK & VIEW SUMMARY";
+        } else if (formType === "B") {
+          dom.contactBadge.classList.add("hidden");
+          dom.contactHeadline.textContent = "Where should we send your pricing breakdown?";
+          dom.contactSubhead.textContent = "Enter your details below to reveal your personalized Georgetown Elite Dental estimate and itemized breakdown.";
+          dom.contactSubmitBtn.textContent = "SHOW MY PRICING BREAKDOWN";
+        } else {
+          dom.contactBadge.classList.add("hidden");
+          dom.contactHeadline.textContent = "Connect with Dr. Abbasiyan's implant team";
+          dom.contactSubhead.textContent = "Leave your details below and our coordinators will follow up on your dental implant question.";
+          dom.contactSubmitBtn.textContent = "SEND MY IMPLANT INQUIRY";
+        }
+
+        dom.inputFullName.value = state.answers.fullName;
+        dom.inputPhone.value = formatUsPhone(state.answers.phone);
+        dom.inputEmail.value = state.answers.email;
+        dom.inputLocation.value = state.answers.locationPref;
+        dom.inputInsurance.value = state.answers.insurance;
+        dom.inputConsent.checked = state.answers.consent;
+        dom.leadForm.querySelectorAll('input[name="contact_pref_ui"]').forEach(function (r) {
+          r.checked = r.value === state.answers.contactPref;
+        });
+
+        updateProgressUI();
+        dom.contactHeadline.focus({ preventScroll: true });
+        scrollToCalculatorTop();
+        announce(getStepMeta().label + ": " + dom.contactHeadline.textContent);
+      }
+
+      function setFieldError(inputEl, errEl, msg) {
+        if (errEl) { errEl.textContent = msg; errEl.classList.toggle("hidden", !msg); }
+        if (inputEl) {
+          inputEl.setAttribute("aria-invalid", msg ? "true" : "false");
+          inputEl.classList.toggle("border-rose-500", Boolean(msg));
+          inputEl.classList.toggle("border-stone-300", !msg);
+        }
+      }
+
+      function clearAllContactErrors() {
+        setFieldError(dom.inputFullName, dom.errFullName, "");
+        setFieldError(dom.inputPhone, dom.errPhone, "");
+        setFieldError(dom.inputEmail, dom.errEmail, "");
+        setFieldError(null, dom.errContactPref, "");
+        setFieldError(null, dom.errConsent, "");
+      }
+
+      dom.inputFullName.addEventListener("input", function () { state.answers.fullName = dom.inputFullName.value; setFieldError(dom.inputFullName, dom.errFullName, ""); });
+      dom.inputPhone.addEventListener("input", function () { var f = formatUsPhone(dom.inputPhone.value); dom.inputPhone.value = f; state.answers.phone = f; setFieldError(dom.inputPhone, dom.errPhone, ""); });
+      dom.inputEmail.addEventListener("input", function () { state.answers.email = dom.inputEmail.value; setFieldError(dom.inputEmail, dom.errEmail, ""); });
+      dom.inputLocation.addEventListener("change", function () { state.answers.locationPref = dom.inputLocation.value; });
+      dom.inputInsurance.addEventListener("input", function () { state.answers.insurance = dom.inputInsurance.value; });
+      dom.inputConsent.addEventListener("change", function () { state.answers.consent = dom.inputConsent.checked; setFieldError(null, dom.errConsent, ""); });
+      dom.leadForm.querySelectorAll('input[name="contact_pref_ui"]').forEach(function (radio) {
+        radio.addEventListener("change", function () { state.answers.contactPref = radio.value; setFieldError(null, dom.errContactPref, ""); });
+      });
+      dom.contactBackBtn.addEventListener("click", handleBack);
+
+      function populateHiddenInputs() {
+        var map = {
+          h_patient_type: state.answers.q1,
+          h_q2_answer: state.answers.q2,
+          h_other_specify: state.answers.otherSpecify,
+          h_q3_answer: state.answers.q3,
+          h_concern_text: state.answers.concernText,
+          h_appt_details: state.answers.apptDetails.trim(),
+          h_callback_time: state.answers.callbackTime,
+          h_q4_answer: state.answers.q4,
+          h_q5_answer: state.answers.q5,
+          h_q6_answer: state.answers.q6,
+          h_q7_answer: state.answers.q7,
+          h_offer_path: state.answers.offerPath,
+          h_fname: state.answers.fullName.trim(),
+          h_phone: state.answers.phone.trim(),
+          h_email: state.answers.email.trim(),
+          h_contact_pref: state.answers.contactPref,
+          h_insurance: state.answers.insurance.trim(),
+          h_location_pref: state.answers.locationPref
+        };
+        Object.keys(map).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.value = map[id] || "";
+        });
+      }
+
+      function computeLeadValue() {
+        if (state.answers.contactFormType === "general") return 100;
+        if (state.patientType === "returning") return 150;
+        var both = state.answers.q4 === "Both upper and lower jaws (2 arches)";
+        if (state.answers.q3 === IMPLANT_ALL6) return both ? 1000 : 750;
+        if (state.answers.q3 === IMPLANT_ALL4) return both ? 900 : 600;
+        if (state.answers.q3 === IMPLANT_MULTI) return 350;
+        return 175;
+      }
+
+      function fireAnalytics() {
+        var val = computeLeadValue();
+        var label = state.answers.offerPath || "Implant Cost Calculator";
+        if (typeof window.fbq === "function") {
+          window.fbq("track", "Lead", { content_name: label, content_category: state.patientType === "returning" ? "Returning Patient" : "New Patient", value: val, currency: "USD" });
+        }
+        if (typeof window.gtag === "function") {
+          window.gtag("event", "generate_lead", { currency: "USD", value: val, lead_type: label, patient_type: state.patientType || "unknown" });
+        }
+      }
+
+      function postToGoogleForm() {
+        var actionUrl = CLINIC.formAction;
+        if (!actionUrl || actionUrl.indexOf("{{") !== -1 || !/^https?:\/\//i.test(actionUrl)) {
+          console.info("[Demo Mode] Form submission skipped because {{FORM_ACTION_URL}} is not configured yet.");
+          return;
+        }
+        var params = new URLSearchParams();
+        dom.leadForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
+          var key = (input.getAttribute("name") || "").trim();
+          if (!key || key.indexOf("{{") !== -1) return;
+          if (input.value !== "") params.append(key, input.value);
+        });
+        if (typeof window.fetch === "function") {
+          window.fetch(actionUrl, {
+            method: "POST", mode: "no-cors",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body: params.toString()
+          }).catch(function (err) { console.warn("Google Form warning:", err); });
+        } else {
+          dom.leadForm.submit();
+        }
+      }
+
+      dom.leadForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        if (state.isSubmitting) return;
+
+        var fullName = dom.inputFullName.value.trim();
+        var phone = dom.inputPhone.value.trim();
+        var email = dom.inputEmail.value.trim();
+        var prefChecked = dom.leadForm.querySelector('input[name="contact_pref_ui"]:checked');
+        var contactPref = prefChecked ? prefChecked.value : "";
+        var consent = dom.inputConsent.checked;
+
+        clearAllContactErrors();
+        var firstInvalid = null;
+        if (fullName.length < 2) { setFieldError(dom.inputFullName, dom.errFullName, "Please enter your full name."); firstInvalid = firstInvalid || dom.inputFullName; }
+        if (!isValidPhone(phone)) { setFieldError(dom.inputPhone, dom.errPhone, "Please enter a valid 10-digit US phone number."); firstInvalid = firstInvalid || dom.inputPhone; }
+        if (!isValidEmail(email)) { setFieldError(dom.inputEmail, dom.errEmail, "Please enter a valid email address."); firstInvalid = firstInvalid || dom.inputEmail; }
+        if (!contactPref) { setFieldError(null, dom.errContactPref, "Please choose how you'd prefer us to reach out."); firstInvalid = firstInvalid || dom.leadForm.querySelector('input[name="contact_pref_ui"]'); }
+        if (!consent) { setFieldError(null, dom.errConsent, "Please confirm consent so our clinic can contact you."); firstInvalid = firstInvalid || dom.inputConsent; }
+        if (firstInvalid) { firstInvalid.focus(); announce("Please correct the highlighted fields."); return; }
+
+        state.isSubmitting = true;
+        state.answers.fullName = fullName;
+        state.answers.phone = formatUsPhoneE164Display(phone);
+        state.answers.email = email;
+        state.answers.locationPref = dom.inputLocation.value;
+        state.answers.insurance = dom.inputInsurance.value.trim();
+        state.answers.contactPref = contactPref;
+        state.answers.consent = consent;
+
+        populateHiddenInputs();
+        postToGoogleForm();
+        fireAnalytics();
+        renderResultScreen();
+      });
+
+      /* ------------------------------------------------------------------
+         8. CALCULATED PRICING & ITEMIZED BREAKDOWN (ONLY ON FINAL SCREEN!)
+      ------------------------------------------------------------------ */
+      function computeBreakdown() {
+        var archCount = state.answers.q4 === "Both upper and lower jaws (2 arches)" ? 2 : 1;
+        var archText = archCount === 2 ? "2 Arches (Upper & Lower)" : (state.answers.q4 === "Lower jaw (1 arch)" ? "1 Arch (Lower Jaw)" : (state.answers.q4 === "Upper jaw (1 arch)" ? "1 Arch (Upper Jaw)" : "1 Arch (Est. per arch)"));
+        var boneLossFlag =
+          state.answers.q5 === "Yes, I have bone loss or may need bone grafting" ||
+          state.answers.q5 === "I was told previously I wasn't a candidate for implants";
+
+        var plan = state.answers.q3;
+
+        if (plan === IMPLANT_ALL4) {
+          var total4 = ALL_ON_4_PER_ARCH * archCount;
+          return {
+            eyebrow: "Flex Plan · All-on-4 Full-Arch (" + archText + ")",
+            totalLabel: formatUsd(total4) + (state.answers.q4 === "Not sure yet" ? " / arch" : ""),
+            summaryNote: "All-inclusive total — no hidden fees for included services below.",
+            boneNote: boneLossFlag ? "Because you noted bone loss, Dr. Abbasiyan will also check whether All-on-6(X) with specialty zygomatic/pterygoid implants is a better long-term foundation." : "",
+            items: [
+              ["All-on-4 Base Package (" + archCount + " × " + formatUsd(ALL_ON_4_PER_ARCH) + ")", formatUsd(total4)],
+              ["4 Dental Implants per Arch", "Included"],
+              ["Extractions & Bone Grafting", "Included"],
+              ["IV Sedation", "Included"],
+              ["Same-Day Temp + 3–4 Provisional Bridges", "Included"],
+              ["Final In-House Zirconia Bridge", "Included"],
+              ["Night Guard & 5-Year Warranty*", "Included"]
+            ]
+          };
+        }
+
+        if (plan === IMPLANT_ALL6) {
+          var total6 = ALL_ON_6_PER_ARCH * archCount;
+          return {
+            eyebrow: "High Plan · All-on-6(X) Full-Arch (" + archText + ")",
+            totalLabel: formatUsd(total6) + (state.answers.q4 === "Not sure yet" ? " / arch" : ""),
+            summaryNote: "Maximum stability & specialty bone-loss support — all-inclusive, zero hidden fees for included items.",
+            boneNote: boneLossFlag ? "Great fit: All-on-6(X) supports zygomatic, pterygoid, or lingual implants for patients with severe bone loss or previously told they weren't candidates." : "",
+            items: [
+              ["All-on-6(X) Base Package (" + archCount + " × " + formatUsd(ALL_ON_6_PER_ARCH) + ")", formatUsd(total6)],
+              ["6 Implants per Arch (+ Specialty When Needed)", "Included"],
+              ["Extractions & Bone Grafting", "Included"],
+              ["IV Sedation", "Included"],
+              ["Same-Day Temp + 3–4 Provisional Bridges", "Included"],
+              ["Final In-House Zirconia Bridge", "Included"],
+              ["Night Guard & 5-Year Warranty*", "Included"]
+            ]
+          };
+        }
+
+        if (plan === IMPLANT_SINGLE) {
+          return {
+            eyebrow: "Single Tooth Implant Special",
+            totalLabel: "50% Off Parts & Components*",
+            summaryNote: "For single implants only. Because exact flat base pricing is determined after your exam & 3D scan, our coordinators provide your exact itemized written total — with 50% off all implant parts and components applied.",
+            boneNote: boneLossFlag ? "Note: You mentioned possible bone loss. Dr. Abbasiyan will check bone density on 3D CBCT so any grafting needs are quoted clearly upfront." : "",
+            items: [
+              ["Titanium Implant Post, Abutment & Components", "50% Off*"],
+              ["Custom Tooth-Matched Crown", "Quoted at consult"],
+              ["3D CBCT & Digital Smile Evaluation", "Reviewed in office"],
+              ["Extractions / Grafting (only if needed)", "Itemized upfront"],
+              ["CareCredit & 21+ PPO Insurance Verification", "Available"]
+            ]
+          };
+        }
+
+        if (plan === IMPLANT_MULTI) {
+          return {
+            eyebrow: "Multiple Tooth Implants",
+            totalLabel: "Custom Multi-Tooth Quote",
+            summaryNote: "Multiple missing teeth can be restored with individual implants or an implant-supported bridge. For reference, if replacing most of an arch, our all-inclusive All-on-4 Flex Plan starts at " + formatUsd(ALL_ON_4_PER_ARCH) + "/arch.",
+            boneNote: boneLossFlag ? "Because you noted bone loss, Dr. Abbasiyan will compare grafting vs. angled full-arch options on your 3D CBCT scan." : "",
+            items: [
+              ["Multi-Tooth Bridge / Individual Implants", "Custom after 3D scan"],
+              ["Full-Arch Comparison — All-on-4 Flex Plan", formatUsd(ALL_ON_4_PER_ARCH) + " / arch"],
+              ["Full-Arch Comparison — All-on-6(X) High Plan", formatUsd(ALL_ON_6_PER_ARCH) + " / arch"],
+              ["CareCredit & 21+ PPO Insurance Verification", "Available"]
+            ]
+          };
+        }
+
+        // Default / Not sure yet / Returning without specific plan
+        return {
+          eyebrow: "Side-by-Side Implant Pricing Breakdown",
+          totalLabel: formatUsd(ALL_ON_4_PER_ARCH) + " – " + formatUsd(ALL_ON_6_PER_ARCH) + " / arch",
+          summaryNote: "Full-arch plans are all-inclusive (extractions, bone grafting, IV sedation, temps, final zirconia bridge, night guard & 5-year warranty*). Single implants qualify for 50% off parts & components.*",
+          boneNote: boneLossFlag ? "Dr. Abbasiyan evaluates bone loss cases for zygomatic, pterygoid, and lingual implants during your consultation." : "",
+          items: [
+            ["Single Tooth Implant (Parts & Components)", "50% Off*"],
+            ["All-on-4 Flex Plan (1 Arch / 2 Arches)", formatUsd(ALL_ON_4_PER_ARCH) + " / " + formatUsd(ALL_ON_4_PER_ARCH * 2)],
+            ["All-on-6(X) High Plan (1 Arch / 2 Arches)", formatUsd(ALL_ON_6_PER_ARCH) + " / " + formatUsd(ALL_ON_6_PER_ARCH * 2)],
+            ["Included on Both Full-Arch Plans", "IV sedation, extractions, grafting, zirconia & 5-yr warranty*"],
+            ["CareCredit & 21+ PPO Plans", "Accepted"]
+          ]
+        };
+      }
+
+      function renderResultScreen() {
+        state.screen = "result";
+        dom.questionView.classList.add("hidden");
+        dom.contactView.classList.add("hidden");
+        dom.resultView.classList.remove("hidden");
+        updateProgressUI();
+
+        var firstName = state.answers.fullName.trim().split(/\s+/)[0] || "there";
+        var prefLower = state.answers.contactPref.toLowerCase();
+        var isAppt = state.mode === "appointment";
+        var isGeneral = state.answers.contactFormType === "general";
+        var isFullArch = state.answers.q3 === IMPLANT_ALL4 || state.answers.q3 === IMPLANT_ALL6;
+        var headline = "Your Implant Breakdown Is Ready, " + firstName + "!";
+        var body = "Below is your personalized estimate based on your answers. Our Georgetown Elite Dental team will reach out via " + prefLower + " to answer questions or finalize your appointment.";
+
+        if (isAppt) {
+          if (isGeneral) {
+            headline = "Thank you, " + firstName + "!";
+            body = 'We received your question regarding "' + state.answers.otherSpecify + '". Our team will reach out via ' + prefLower + " shortly — or pick your time online below.";
+          } else if (state.answers.concernText) {
+            headline = "Thank you, " + firstName + "!";
+            body = "We logged your concern and preferred callback window (" + state.answers.callbackTime + "). Our team will contact you via " + prefLower + ". For urgent issues, please call us directly.";
+          } else if (state.answers.contactFormType === "A" && !isFullArch) {
+            headline = "Eligibility Check Received, " + firstName + "!";
+            body = "Thank you for sharing your details. Dr. Abbasiyan's team will review your eligibility for our 50% Off Implant Parts & Components* offer and be prepared when you arrive. Click Book Now below to choose your time.";
+          } else {
+            headline = "You're Ready to Book, " + firstName + "!";
+            body = "Thank you for sharing your details so Dr. Abbasiyan's team can prepare for your visit. Our coordinators will also reach out via " + prefLower + " if needed — click Book Now below to lock in your appointment time.";
+          }
+        } else if (isGeneral) {
+          headline = "Thank you, " + firstName + "!";
+          body = 'We received your question regarding "' + state.answers.otherSpecify + '". Our team will reach out via ' + prefLower + " shortly.";
+        } else if (state.answers.concernText) {
+          headline = "Thank you, " + firstName + "!";
+          body = "We logged your concern and preferred callback window (" + state.answers.callbackTime + "). Our team will contact you via " + prefLower + ". For urgent issues, please call us directly.";
+        } else if (state.answers.contactFormType === "A" && !isFullArch) {
+          headline = "Offer Reserved, " + firstName + "!";
+          body = "We noted your interest in our 50% Off Single Implant Parts & Components* special. Our coordinators will reach out via " + prefLower + " to confirm eligibility and review your breakdown below.";
+        }
+
+        var rows = [["Patient status", state.answers.q1]];
+        if (isGeneral) {
+          rows.push(["Question", state.answers.otherSpecify]);
+        } else if (state.patientType === "new") {
+          rows.push(["Implant option", state.answers.q3]);
+          rows.push(["Arch / area", state.answers.q4]);
+          rows.push(["Bone loss note", state.answers.q5]);
+          rows.push(["Timeline", state.answers.q6]);
+        } else {
+          rows.push(["Reason for visit", state.answers.q2]);
+          if (state.answers.concernText) {
+            rows.push(["Concern note", state.answers.concernText]);
+            rows.push(["Preferred call time", state.answers.callbackTime]);
+          } else if (state.answers.q3) {
+            rows.push(["Selection", state.answers.q3]);
+          }
+        }
+        if (state.answers.apptDetails && state.answers.apptDetails.trim()) {
+          rows.push(["How we can help", state.answers.apptDetails.trim()]);
+        }
+        rows.push(["Preferred office", state.answers.locationPref]);
+        if (state.answers.insurance) rows.push(["Insurance provider", state.answers.insurance]);
+        rows.push(["Preferred contact", state.answers.contactPref]);
+
+        var summaryRowsHtml = rows.map(function (p) {
+          return '<div class="flex items-start justify-between gap-3 py-2 border-b border-stone-200/70 last:border-b-0 text-left">' +
+            '<span class="text-xs font-bold text-stone-500 shrink-0">' + escapeHtml(p[0]) + '</span>' +
+            '<span class="text-xs font-bold text-obsidian-900 text-right break-words">' + escapeHtml(p[1]) + '</span></div>';
+        }).join("");
+
+        var breakdownBoxHtml = "";
+        if (isAppt) {
+          if (!state.answers.concernText) {
+            var apptOfferNote = isFullArch
+              ? "50% off implant parts & components applies to single implants only. Dr. Saeid Abbasiyan will review your personalized full-arch plan during your consultation.*"
+              : "50% off implant parts & components applies to single implants only; eligibility is confirmed during your consultation with Dr. Saeid Abbasiyan.*";
+            breakdownBoxHtml =
+              '<div class="mt-5 rounded-2xl bg-gold-50 border border-gold-300 px-4 py-3.5 text-left flex items-start gap-2.5">' +
+              '<span class="material-symbols-outlined text-[20px] text-gold-700 shrink-0 mt-0.5" aria-hidden="true">verified</span>' +
+              '<p class="text-xs text-obsidian-900 leading-relaxed">' + escapeHtml(apptOfferNote) + '</p>' +
+              '</div>';
+          }
+        } else if (!isGeneral) {
+          var breakdown = computeBreakdown();
+          var lineItemsHtml = breakdown.items.map(function (item) {
+            return '<div class="flex items-center justify-between gap-3 py-2 border-b border-stone-200/70 last:border-b-0 text-left text-xs">' +
+              '<span class="text-stone-700 font-medium">' + escapeHtml(item[0]) + '</span>' +
+              '<span class="font-bold text-obsidian-950 shrink-0 tabular-nums">' + escapeHtml(item[1]) + '</span></div>';
+          }).join("");
+
+          breakdownBoxHtml =
+            '<div class="mt-5 rounded-2xl bg-obsidian-900 text-white border-2 border-gold-500 px-5 py-5 text-center">' +
+            '<p class="text-[11px] font-bold uppercase tracking-[0.16em] text-gold-300">' + escapeHtml(breakdown.eyebrow) + '</p>' +
+            '<p class="mt-1.5 text-2xl sm:text-[32px] font-bold text-gold-400 tabular-nums leading-tight">' + escapeHtml(breakdown.totalLabel) + '</p>' +
+            '<p class="mt-2 text-xs text-stone-200 leading-relaxed">' + escapeHtml(breakdown.summaryNote) + '</p>' +
+            (breakdown.boneNote ? '<p class="mt-2.5 px-3 py-2 rounded-xl bg-gold-500/15 border border-gold-400/40 text-[11.5px] text-gold-200 leading-snug">' + escapeHtml(breakdown.boneNote) + '</p>' : '') +
+            '</div>' +
+            '<div class="mt-3 rounded-2xl border border-gold-300/80 bg-ivory px-4 py-3 text-left">' +
+            '<p class="text-[11px] font-bold uppercase tracking-[0.14em] text-gold-700 mb-1.5">Itemized Breakdown</p>' +
+            lineItemsHtml +
+            '<p class="mt-2 pt-2 border-t border-stone-200 text-[10.5px] text-stone-500 leading-snug">Good-faith estimate for planning only. Final itemized written fee quote provided after an in-person exam and 3D CBCT evaluation.</p>' +
+            '</div>';
+        }
+
+        var bookCtaLabel = isAppt ? "Book Now" : "Confirm Appointment Online";
+        var restartLabel = isAppt ? "Start over" : "Calculate another estimate";
+
+        dom.resultView.innerHTML =
+          '<div class="step-enter">' +
+          '<div class="w-14 h-14 mx-auto rounded-full bg-success/10 border-2 border-success text-success flex items-center justify-center mb-3" aria-hidden="true">' +
+          '<span class="material-symbols-outlined text-[30px]">check</span></div>' +
+          '<h3 id="result-heading" tabindex="-1" class="text-2xl font-bold text-obsidian-950 focus:outline-none">' + escapeHtml(headline) + '</h3>' +
+          '<p class="mt-2 text-sm text-stone-600 leading-relaxed max-w-md mx-auto">' + escapeHtml(body) + '</p>' +
+          breakdownBoxHtml +
+          '<div class="mt-4 rounded-2xl bg-white border border-stone-200 px-4 py-2">' +
+          '<p class="text-[11px] font-bold uppercase tracking-wider text-gold-700 text-left pt-1 pb-1">Your Selections</p>' +
+          summaryRowsHtml +
+          '</div>' +
+          '<div class="mt-5 space-y-2.5">' +
+          '<a href="' + escapeHtml(CLINIC.calLink) + '" target="_blank" rel="noopener noreferrer" ' +
+          'class="inline-flex items-center justify-center gap-2 w-full min-h-[50px] px-6 rounded-full bg-gold-500 hover:bg-gold-600 text-obsidian-950 font-bold text-base tracking-wide shadow-md transition-colors">' +
+          '<span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>' +
+          escapeHtml(bookCtaLabel) + '</a>' +
+          '<p class="text-xs text-stone-500 pt-1">Or call <a href="tel:' + escapeHtml(CLINIC.phoneHref) + '" class="font-bold text-gold-700 underline underline-offset-2 tabular-nums">' + escapeHtml(CLINIC.phone) + '</a></p>' +
+          '</div>' +
+          '<div class="mt-5 pt-4 border-t border-stone-200/70">' +
+          '<button type="button" id="restart-btn" class="text-xs font-bold text-stone-500 hover:text-obsidian-900 underline underline-offset-2 min-h-[40px] px-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">' + escapeHtml(restartLabel) + '</button>' +
+          '</div></div>';
+
+        var restartBtn = document.getElementById("restart-btn");
+        if (restartBtn) restartBtn.addEventListener("click", resetAll);
+        var rh = document.getElementById("result-heading");
+        if (rh) rh.focus({ preventScroll: true });
+        scrollToCalculatorTop();
+        announce(headline + " " + body);
+      }
+
+      function resetAll(shouldFocus) {
+        state.screen = "question";
+        state.stepId = "q1";
+        state.history = [];
+        state.patientType = null;
+        state.isSubmitting = false;
+        Object.keys(state.answers).forEach(function (k) {
+          state.answers[k] = typeof state.answers[k] === "boolean" ? false : (k === "locationPref" ? "Georgetown Office (1512 Leander Rd)" : "");
+        });
+        dom.leadForm.reset();
+        renderQuestion(shouldFocus !== false);
+      }
+
+      /* ------------------------------------------------------------------
+         9. DUAL-MODE POPUP MODAL (blurred backdrop, moves real card)
+            - "appointment": Book Appointment eligibility check (no pricing)
+            - "calculator":  Implant Cost Calculator & itemized breakdown
+      ------------------------------------------------------------------ */
+      var calcModal = document.getElementById("calc-modal");
+      var calcModalPanel = document.getElementById("calc-modal-panel");
+      var calcModalBody = document.getElementById("calc-modal-body");
+      var calcModalClose = document.getElementById("calc-modal-close");
+      var calcModalBadgeText = document.getElementById("calc-modal-badge-text");
+      var calcInlineAnchor = document.getElementById("calc-inline-anchor");
+
+      function openCalcModal(triggerEl, mode) {
+        if (!calcModal || !calcModalBody || !dom.card || isModalOpen) return;
+        var nextMode = mode === "appointment" ? "appointment" : "calculator";
+        var modeChanged = state.mode !== nextMode;
+        state.mode = nextMode;
+
+        if (calcModalBadgeText) {
+          calcModalBadgeText.textContent = nextMode === "appointment"
+            ? "50% Off Implant Parts & Components* · Eligibility Check"
+            : "Free 60-Second Implant Cost Estimator";
+        }
+        calcModal.setAttribute(
+          "aria-label",
+          nextMode === "appointment"
+            ? "Book Appointment — 50% Off Implant Parts & Components Eligibility Check"
+            : "Dental Implant Cost Calculator"
+        );
+
+        lastModalTrigger = triggerEl || document.activeElement;
+        calcModalBody.appendChild(dom.card);
+        if (modeChanged) {
+          resetAll(false);
+        } else {
+          updateProgressUI();
+        }
+        calcModal.hidden = false;
+        isModalOpen = true;
+        document.body.style.overflow = "hidden";
+        if (calcModalPanel) calcModalPanel.scrollTop = 0;
+        if (calcModalClose) calcModalClose.focus({ preventScroll: true });
+        announce(nextMode === "appointment"
+          ? "Book Appointment eligibility check popup opened."
+          : "Dental Implant Cost Calculator popup opened.");
+      }
+
+      function closeCalcModal() {
+        if (!calcModal || !calcInlineAnchor || !dom.card || !isModalOpen) return;
+        calcInlineAnchor.insertAdjacentElement("afterend", dom.card);
+        calcModal.hidden = true;
+        isModalOpen = false;
+        document.body.style.overflow = "";
+        if (state.mode !== "calculator") {
+          state.mode = "calculator";
+          resetAll(false);
+        }
+        if (lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+          lastModalTrigger.focus({ preventScroll: true });
+        }
+        lastModalTrigger = null;
+      }
+
+      document.querySelectorAll("[data-open-calc-modal]").forEach(function (btn) {
+        btn.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          var mode = btn.getAttribute("data-open-calc-modal") || "calculator";
+          openCalcModal(btn, mode);
+        });
+      });
+
+      if (calcModalClose) calcModalClose.addEventListener("click", closeCalcModal);
+      if (calcModal) {
+        calcModal.addEventListener("click", function (ev) {
+          if (ev.target === calcModal) closeCalcModal();
+        });
+      }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && isModalOpen) closeCalcModal();
+      });
+
+      /* ------------------------------------------------------------------
+         10. BOOT
+      ------------------------------------------------------------------ */
+      renderReviews();
+      renderVideos();
+      renderQuestion(false);
+    })();
+  </script>
+</body>
+
+</html>
